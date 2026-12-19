@@ -1,17 +1,17 @@
 schema_version = 1
 adapter = "gemini"
 client_version = "UNAVAILABLE"
-recorded_at = "2026-08-24"
-input_digest = "sha256:ec8d3be3a8174592c67dbcae691deebc7124da3dc3e8fc21f6865bd21f163846"
+recorded_at = "2026-12-19"
+input_digest = "sha256:33d3294e69dcba53f311aa71a0b60268633f185139d774c4c29d82beedd0d099"
 
 [probe.root_context]
 result = "NOT_RUN"
-summary = "Gemini CLI was unavailable, so no fresh account-backed root probe was run."
+summary = "Gemini CLI was unavailable for a fresh root session."
 
 [probe.nested_context]
 result = "NOT_RUN"
-summary = "Gemini CLI was unavailable, so no fresh account-backed nested probe was run."
+summary = "Gemini CLI was unavailable for a fresh TypeScript package session."
 
 [probe.portable_skill]
 result = "NOT_RUN"
-summary = "Gemini CLI was unavailable, so no fresh account-backed skill probe was run."
+summary = "Gemini CLI was unavailable for a fresh portable skill session."

@@ -1,7 +1,9 @@
 ---
 name: parity-review
 description: Review a trevokeyless diff for violations of the cross-language behavior, fixture, public-surface, generated-file, and release contracts.
-metadata: {"authority":"review-only","review_guard":"required-at-top-level"}
+metadata:
+  authority: review-only
+  review_guard: required-at-top-level
 ---
 
 # Cross-language parity review

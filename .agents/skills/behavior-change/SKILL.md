@@ -1,7 +1,9 @@
 ---
 name: behavior-change
 description: End-to-end workflow for any observable trevokeyless behavior change, including encoding, validation order, error kinds/messages, account-name handling, or public API — keeps Rust, Python, TypeScript, the conformance fixture, and shared contracts in lockstep within one PR.
-metadata: {"authority":"authoring","review_guard":"none"}
+metadata:
+  authority: authoring
+  review_guard: none
 ---
 
 # Behavioral change checklist

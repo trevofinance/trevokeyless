@@ -1,7 +1,9 @@
 ---
 name: review-guard
 description: Guard a diagnostic-write-capable review with one tracked-source and Git-state snapshot owned by the top-level review execution.
-metadata: {"authority":"non-authoring","review_guard":"none"}
+metadata:
+  authority: non-authoring
+  review_guard: none
 ---
 
 # Guard review-only execution

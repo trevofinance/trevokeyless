@@ -1,7 +1,9 @@
 ---
 name: gate-set
 description: Execute and report exactly one trevokeyless core gate set. Use only when a parent workflow, delegated worker task, or explicit user request names one of rust, python, ts, scripts, or cross.
-metadata: {"authority":"non-authoring","review_guard":"required-at-top-level"}
+metadata:
+  authority: non-authoring
+  review_guard: required-at-top-level
 ---
 
 # Execute one gate set

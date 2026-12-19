@@ -2,14 +2,17 @@
 
 from __future__ import annotations
 
-import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path, PurePosixPath
 from typing import Any, cast
 
 import tomllib
+
+SKILL_FIELD = re.compile(r"([a-z][a-z0-9_-]*):(?: +(\S.*))?")
+SKILL_METADATA_FIELD = re.compile(r"""  ([a-z][a-z0-9_-]*): +(?P<quote>["']?)([a-z][a-z0-9-]*)(?P=quote)""")
 
 
 def load_toml(path: Path, label: str) -> tuple[dict[str, Any] | None, list[str]]:
@@ -49,7 +52,8 @@ def normalized_path(value: object, field: str) -> PurePosixPath:
     return path
 
 
-def frontmatter(path: Path) -> tuple[dict[str, str], str] | None:
+def frontmatter(path: Path) -> tuple[dict[str, str | dict[str, str]], str] | None:
+    """Read the scalar fields and the block metadata map of the local skill profile."""
     lines = path.read_text(encoding="utf8").splitlines(keepends=True)
     if not lines or lines[0].rstrip("\r\n") != "---":
         return None
@@ -57,29 +61,41 @@ def frontmatter(path: Path) -> tuple[dict[str, str], str] | None:
         end = next(index for index, line in enumerate(lines[1:], 1) if line.rstrip("\r\n") == "---")
     except StopIteration:
         return None
-    scalars: dict[str, str] = {}
-    for line in lines[1:end]:
-        stripped = line.rstrip("\r\n")
-        if stripped and not stripped[0].isspace() and ":" in stripped:
-            key, _, value = stripped.partition(":")
-            if key in scalars:
-                raise ValueError(f"duplicate frontmatter key {key}: {path}")
-            scalars[key] = value.strip()
-    return scalars, "".join(lines[end + 1 :])
+    return skill_fields(lines[1:end], path), "".join(lines[end + 1 :])
 
 
-def skill_metadata(value: str, path: Path) -> tuple[dict[str, str] | None, list[str]]:
-    if not value:
-        return None, [f"canonical skill must declare metadata: {path}"]
-    try:
-        document = json.loads(value)
-    except json.JSONDecodeError as error:
-        return None, [f"canonical skill metadata must be inline JSON: {path}: {error}"]
-    if not isinstance(document, dict) or any(
-        not isinstance(key, str) or not isinstance(item, str) for key, item in document.items()
-    ):
-        return None, [f"canonical skill metadata must be a string map: {path}"]
-    return cast("dict[str, str]", document), []
+def skill_fields(lines: list[str], path: Path) -> dict[str, str | dict[str, str]]:
+    fields: dict[str, str | dict[str, str]] = {}
+    metadata: dict[str, str] | None = None
+    for raw_line in lines:
+        line = raw_line.rstrip()
+        if not line or line.lstrip().startswith("#"):
+            continue
+        if metadata is not None and line[0].isspace():
+            item = SKILL_METADATA_FIELD.fullmatch(line)
+            if item is None:
+                raise ValueError(f"canonical skill metadata must be a block string map: {path}")
+            key, _, value = item.groups()
+            if key in metadata:
+                raise ValueError(f"duplicate skill metadata key {key}: {path}")
+            metadata[key] = value
+            continue
+
+        field = SKILL_FIELD.fullmatch(line)
+        if field is None:
+            raise ValueError(f"unsupported skill frontmatter syntax: {path}")
+        key, value = field.groups()
+        if key in fields:
+            raise ValueError(f"duplicate frontmatter key {key}: {path}")
+        metadata = None
+        if key == "metadata":
+            if value is not None:
+                raise ValueError(f"canonical skill metadata must be a block string map: {path}")
+            metadata = {}
+            fields[key] = metadata
+        else:
+            fields[key] = value or ""
+    return fields
 
 
 def run_python_help(root: Path, path: PurePosixPath) -> list[str]:
