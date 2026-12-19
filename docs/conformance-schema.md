@@ -25,14 +25,14 @@ The fixture is phrased in terms of these per-language entry points:
 
 Python's `ss58_format` is **keyword-only** everywhere (encoders and decoders alike). The
 TypeScript decoders and `encodeAddress` (the table above) take it positionally; the
-keyless-type encoders (`encodeAppAgentAddress`, `encodeTransactionalAddress`,
-`encodeNamedAddress`) take it as a member of their options object.
+keyless-type encoders (`encodeWorkspacePrimaryAddress`, `encodeNumberedSubaccountAddress`,
+`encodeNamedSubaccountAddress`) take it as a member of their options object.
 
-`type` values are `Regular | AppAgent | Transactional | Named` (numeric `0 | 1 | 2 | 3`).
+`type` values are `Regular | Primary | NumberedSubaccount | NamedSubaccount` (numeric `0 | 1 | 2 | 3`).
 In the SS58 groups (`ss58_invalid`) `error_kind` values are the
 `Ss58Error` variant names
 `InvalidBase58 | InvalidLength | InvalidChecksum | InvalidFormat | UnexpectedFormat`; in
-`named_invalid_encode` they are the account-name validation kinds
+`named_subaccount_invalid_encode` they are the account-name validation kinds
 `InvalidLength | InvalidCharacter` (see that group below).
 
 A `message` field, where present, is the **rendered error message, shared verbatim** by all
@@ -40,7 +40,7 @@ three implementations ([cross-language-contracts.md](cross-language-contracts.md
 this wording). It is generated from the Rust `Display`
 output, never hand-written, and every suite asserts it instead of a local literal — without
 that, a one-language reword left all three suites green and silently broke the contract. It
-appears wherever the classification is shared: `ss58_invalid`, `named_invalid_encode`, and
+appears wherever the classification is shared: `ss58_invalid`, `named_subaccount_invalid_encode`, and
 `hex_invalid`.
 
 ## Host-language boundaries
@@ -72,27 +72,27 @@ suites; keep the two sides mirrored when touching numeric validation.
 
 ## Groups
 
-### `app_agent`
-Encoding vectors for App Agent root accounts.
-`{ "id": u32, "hex": hex64, "ss58": ss58 }` — encoding `id` yields account bytes `hex`;
-the Trevo-format (5335) address of those bytes is `ss58`. Decoding `hex` classifies as
-`AppAgent` with `app_agent_id == id`.
+### `primary`
+Encoding vectors for Workspace primary accounts.
+`{ "workspace_id": u32, "hex": hex64, "ss58": ss58 }` — encoding the Workspace ID yields
+account bytes `hex` and their Trevo-format (5335) address `ss58`. The decoded `Primary`
+account carries the same `workspace_id`.
 
-### `transactional`
-`{ "aa": u32, "ta": u32, "hex": hex64, "ss58": ss58 }` — as above for Transactional
-accounts; decoding yields `app_agent_id == aa`, `ta_id == ta`.
+### `numbered_subaccount`
+`{ "workspace_id": u32, "numbered_subaccount_id": u32, "hex": hex64, "ss58": ss58 }`
+— encoding vectors for numbered subaccounts. Decoding yields both original identifiers.
 
-### `named`
-`{ "aa": u32, "name": string, "hex": hex64, "ss58": ss58 }` — `name` is exactly 10
-characters from `0-9 a-z A-Z - #`; decoding yields `app_agent_id == aa`, `name`.
+### `named_subaccount`
+`{ "workspace_id": u32, "name": string, "hex": hex64, "ss58": ss58 }` — `name` is exactly 10
+characters from `0-9 a-z A-Z - #`. Decoding yields the original Workspace ID and name.
 
 ### `classify`
-`{ "hex": hex64, "expected": { "type": Type, "app_agent_id"?: u32, "ta_id"?: u32, "name"?: string } }`
+`{ "hex": hex64, "expected": { "type": Type, "workspace_id"?: u32, "numbered_subaccount_id"?: u32, "name"?: string } }`
 Classifying the raw account bytes `hex` must produce exactly `expected`. Optional fields
-are present only for the corresponding type (`app_agent_id` for AppAgent/Transactional/
-Named, `ta_id` for Transactional, `name` for Named). Covers arbitrary bytes, every
+are present only for the corresponding type (`workspace_id` for Primary/NumberedSubaccount/
+NamedSubaccount, `numbered_subaccount_id` for NumberedSubaccount, `name` for NamedSubaccount). Covers arbitrary bytes, every
 single-byte corruption of each keyless type (all demote to `Regular`), out-of-charset
-Named name bytes, cross-discriminant rewrites, and valid accounts of every keyless type
+named subaccount name bytes, cross-discriminant rewrites, and valid accounts of every keyless type
 (positive vectors, so the classify path is pinned independently of the encoding groups).
 
 ### `ss58_formats`
@@ -116,7 +116,7 @@ embedded format). Covers wrong-length checksums, reserved formats, prefix-tag ta
 corrupted checksums, surrounding whitespace, out-of-alphabet characters, and the
 UTF-8-byte length bound.
 
-### `named_invalid_encode`
+### `named_subaccount_invalid_encode`
 `{ "name": string, "error_kind": "InvalidLength" | "InvalidCharacter", "message": string, "reason": string }`
 — names every implementation must reject at **encode** time, *and* the kind of failure it
 must report. `error_kind` is the Rust `AccountNameError` variant name, taken from the real
@@ -218,16 +218,16 @@ it; the per-language adversarial suites cover it.
 reject at **encode** time (negative, above `u32::MAX`, non-integer, beyond the IEEE-754
 exact-integer range, and boolean `true` — Python's `bool` subclasses `int` and must still be
 rejected). Rust enforces the u32 range through its type system, so these are unrepresentable there
-and the group exists for the Python `AppAgentId`/`TransactionalId` constructors and the
-TypeScript `appAgentId()`/`transactionalId()` factories. Only the rejection is cross-language:
+and the group exists for the Python `WorkspaceId`/`NumberedSubaccountId` constructors and the
+TypeScript `workspaceId()`/`numberedSubaccountId()` factories. Only the rejection is cross-language:
 Python splits the failure along its own convention (`TypeError` for a wrong type, `ValueError`
 for a wrong value) while TypeScript raises `RangeError` for both — so no `error_kind`.
 
 ### `constants`
 `{ "name": string, "value": number }` — the exported constant *values*, read from the Rust
 crate's own constants: `ACCOUNT_ID_LENGTH` (32), `ACCOUNT_NAME_LENGTH` (10), the byte-`[4]`
-discriminants `APP_AGENT_ACCOUNT_IDENTIFIER` (1) / `TRANSACTIONAL_ACCOUNT_IDENTIFIER` (2) /
-`NAMED_ACCOUNT_IDENTIFIER` (3), `SS58_FORMAT_TREVO_ASSET_HUB` (5335),
+discriminants `WORKSPACE_PRIMARY_ACCOUNT_IDENTIFIER` (1) / `NUMBERED_SUBACCOUNT_IDENTIFIER` (2) /
+`NAMED_SUBACCOUNT_IDENTIFIER` (3), `SS58_FORMAT_TREVO_ASSET_HUB` (5335),
 `SS58_MAX_ADDRESS_LENGTH` (50), and `U32_MAX` (4294967295). The behavior at the bounds is
 pinned by other groups (the exact-50-byte address, the 2³²−1/2³² identifiers, format
 16383); this group pins the constants themselves, which every implementation exports under

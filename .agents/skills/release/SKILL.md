@@ -1,7 +1,9 @@
 ---
 name: release
 description: Prepare a trevokeyless Rust, Python, or TypeScript package release for a requested X.Y.Z version, including version sync, changelog, and checks. Use for release preparation only; never creates or pushes tags and never publishes.
-metadata: {"authority":"authoring","review_guard":"none"}
+metadata:
+  authority: authoring
+  review_guard: none
 ---
 
 # Release preparation

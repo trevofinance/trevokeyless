@@ -72,8 +72,8 @@ describe("instanceof across two copies of the module", () => {
 
   it("recognizes the keyless module's own error classes", () => {
     const nameError = caught(() =>
-      direct.encodeNamedAddress({
-        appAgentId: direct.appAgentId(1),
+      direct.encodeNamedSubaccountAddress({
+        workspaceId: direct.workspaceId(1),
         // Deliberately invalid: the cast simulates an untyped JavaScript caller, so the
         // encoder throws the AccountNameError this test is about.
         accountName: "too-long-a-name" as AccountName,
@@ -90,8 +90,10 @@ describe("instanceof across two copies of the module", () => {
     expect(notAnAddress).toBeInstanceOf(other.NotAnAddressError);
 
     const mismatch = caught(() =>
-      direct.decodeNamedAddress(
-        direct.encodeAppAgentAddress({ appAgentId: direct.appAgentId(7) }),
+      direct.decodeNamedSubaccountAddress(
+        direct.encodeWorkspacePrimaryAddress({
+          workspaceId: direct.workspaceId(7),
+        }),
       ),
     );
     expect(mismatch).toBeInstanceOf(other.AccountTypeMismatchError);
@@ -119,7 +121,7 @@ describe("instanceof across a real realm boundary", () => {
   // isRealError can recognize the value as an Error. The Symbol.for registry is shared
   // across realms within one process, so branding the foreign error with the registered
   // key reproduces exactly what a copy of this package loaded in that realm would throw.
-  const key = "@trevofinance/trevokeyless@2:Ss58Error";
+  const key = "@trevofinance/trevokeyless@3:Ss58Error";
 
   function inForeignRealm(code: string): unknown {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -159,7 +161,7 @@ describe("the brand does not blanket-accept anything carrying the symbol", () =>
   // anyone. It must therefore be a *necessary* condition for `instanceof`, never a sufficient
   // one: `instanceof Ss58Error` narrows the value to Ss58Error in TypeScript, and the caller
   // goes straight on to read `.message` and `.kind`.
-  const key = "@trevofinance/trevokeyless@2:Ss58Error";
+  const key = "@trevofinance/trevokeyless@3:Ss58Error";
 
   it("rejects a plain object carrying the brand symbol", () => {
     const forged = { [Symbol.for(key)]: true };

@@ -20,13 +20,13 @@ from trevokeyless import (
     AccountNameError,
     AccountType,
     AccountTypeMismatchError,
-    AppAgentId,
     NotAnAddressError,
+    NumberedSubaccountId,
     ParseAccountIdError,
     Ss58Error,
     Ss58FormatMismatchError,
-    TransactionalId,
-    encode_named_address,
+    WorkspaceId,
+    encode_named_subaccount_address,
 )
 from trevokeyless._ss58 import _b58decode, _b58encode, ss58_decode, ss58_encode
 from trevokeyless.keyless import _ALLOWED_NAME_CHARS
@@ -63,44 +63,44 @@ def _keyless_account(open_part: bytes) -> bytes:
     return open_part + checksum[len(open_part) :]
 
 
-# The AppAgent(123) account used by the shared golden vectors.
-APP_AGENT_123 = _keyless_account((123).to_bytes(4, byteorder="little") + b"\x01")
+# The Workspace primary account for Workspace ID 123 in the shared golden vectors.
+PRIMARY_123 = _keyless_account((123).to_bytes(4, byteorder="little") + b"\x01")
 
 
 class TestBoundaryValues(unittest.TestCase):
     """Mirrors the Rust `test_boundary_values*` tests."""
 
-    def test_app_agent_id_boundaries(self: "TestBoundaryValues") -> None:
-        for app_agent_id in [0, 1, U32_MAX]:
-            with self.subTest(app_agent_id=app_agent_id):
-                address = trevokeyless.encode_app_agent_address(
-                    trevokeyless.AppAgentId(app_agent_id), ss58_format=SS58_FORMAT
+    def test_workspace_id_boundaries(self: "TestBoundaryValues") -> None:
+        for workspace_id in [0, 1, U32_MAX]:
+            with self.subTest(workspace_id=workspace_id):
+                address = trevokeyless.encode_workspace_primary_address(
+                    trevokeyless.WorkspaceId(workspace_id), ss58_format=SS58_FORMAT
                 )
-                decoded = trevokeyless.decode_app_agent_address(address, ss58_format=SS58_FORMAT)
-                self.assertEqual(decoded, app_agent_id)
+                decoded = trevokeyless.decode_workspace_primary_address(address, ss58_format=SS58_FORMAT)
+                self.assertEqual(decoded, workspace_id)
 
-    def test_transactional_id_boundaries(self: "TestBoundaryValues") -> None:
-        for app_agent_id, ta_id in [(0, 0), (0, U32_MAX), (U32_MAX, 0), (U32_MAX, U32_MAX)]:
-            with self.subTest(app_agent_id=app_agent_id, ta_id=ta_id):
-                address = trevokeyless.encode_transactional_address(
-                    app_agent_id=trevokeyless.AppAgentId(app_agent_id),
-                    ta_id=trevokeyless.TransactionalId(ta_id),
+    def test_numbered_subaccount_id_boundaries(self: "TestBoundaryValues") -> None:
+        for workspace_id, numbered_subaccount_id in [(0, 0), (0, U32_MAX), (U32_MAX, 0), (U32_MAX, U32_MAX)]:
+            with self.subTest(workspace_id=workspace_id, numbered_subaccount_id=numbered_subaccount_id):
+                address = trevokeyless.encode_numbered_subaccount_address(
+                    workspace_id=trevokeyless.WorkspaceId(workspace_id),
+                    numbered_subaccount_id=trevokeyless.NumberedSubaccountId(numbered_subaccount_id),
                     ss58_format=SS58_FORMAT,
                 )
-                decoded = trevokeyless.decode_transactional_address(address, ss58_format=SS58_FORMAT)
-                self.assertEqual(decoded, (app_agent_id, ta_id))
+                decoded = trevokeyless.decode_numbered_subaccount_address(address, ss58_format=SS58_FORMAT)
+                self.assertEqual(decoded, (workspace_id, numbered_subaccount_id))
 
-    def test_named_boundaries(self: "TestBoundaryValues") -> None:
+    def test_named_subaccount_boundaries(self: "TestBoundaryValues") -> None:
         for name in ["0000000000", "##########", "----------", "ZZZZZZZZZZ"]:
-            for app_agent_id in [0, U32_MAX]:
-                with self.subTest(app_agent_id=app_agent_id, name=name):
-                    address = trevokeyless.encode_named_address(
-                        app_agent_id=trevokeyless.AppAgentId(app_agent_id),
+            for workspace_id in [0, U32_MAX]:
+                with self.subTest(workspace_id=workspace_id, name=name):
+                    address = trevokeyless.encode_named_subaccount_address(
+                        workspace_id=trevokeyless.WorkspaceId(workspace_id),
                         account_name=trevokeyless.AccountName(name),
                         ss58_format=SS58_FORMAT,
                     )
-                    decoded = trevokeyless.decode_named_address(address, ss58_format=SS58_FORMAT)
-                    self.assertEqual(decoded, (app_agent_id, name))
+                    decoded = trevokeyless.decode_named_subaccount_address(address, ss58_format=SS58_FORMAT)
+                    self.assertEqual(decoded, (workspace_id, name))
 
 
 class TestEncodeIdValidation(unittest.TestCase):
@@ -111,31 +111,33 @@ class TestEncodeIdValidation(unittest.TestCase):
         # The arguments are valid; passing them positionally is the violation, so the ignore
         # is [call-arg] (too many positional arguments) - the runtime must reject it too.
         with self.assertRaises(TypeError):
-            trevokeyless.encode_transactional_address(  # type: ignore[call-arg]
-                trevokeyless.AppAgentId(1), trevokeyless.TransactionalId(2)
+            trevokeyless.encode_numbered_subaccount_address(  # type: ignore[call-arg]
+                trevokeyless.WorkspaceId(1), trevokeyless.NumberedSubaccountId(2)
             )
         with self.assertRaises(TypeError):
-            trevokeyless.encode_named_address(  # type: ignore[call-arg]
-                trevokeyless.AppAgentId(1), trevokeyless.AccountName("test123456")
+            trevokeyless.encode_named_subaccount_address(  # type: ignore[call-arg]
+                trevokeyless.WorkspaceId(1), trevokeyless.AccountName("test123456")
             )
 
     def test_rejects_out_of_range_ids(self: "TestEncodeIdValidation") -> None:
-        # An out-of-range id cannot be wrapped in AppAgentId/TransactionalId - the constructor
+        # An out-of-range id cannot be wrapped in WorkspaceId/NumberedSubaccountId - the constructor
         # is what rejects it. The raw int is passed on purpose, the type: ignore standing in for
         # an untyped caller, to prove the encoder re-validates the range at runtime.
         for bad_id in [-1, U32_MAX + 1, 2**40]:
             with self.subTest(bad_id=bad_id):
-                with self.assertRaisesRegex(ValueError, r"^app_agent_id must be an integer in \[0, 4294967295\]"):
-                    trevokeyless.encode_app_agent_address(bad_id, ss58_format=SS58_FORMAT)  # type: ignore[arg-type]
-                with self.assertRaisesRegex(ValueError, r"^ta_id must be an integer in \[0, 4294967295\]"):
-                    trevokeyless.encode_transactional_address(
-                        app_agent_id=trevokeyless.AppAgentId(1),
-                        ta_id=bad_id,  # type: ignore[arg-type]
+                with self.assertRaisesRegex(ValueError, r"^workspace_id must be an integer in \[0, 4294967295\]"):
+                    trevokeyless.encode_workspace_primary_address(bad_id, ss58_format=SS58_FORMAT)  # type: ignore[arg-type]
+                with self.assertRaisesRegex(
+                    ValueError, r"^numbered_subaccount_id must be an integer in \[0, 4294967295\]"
+                ):
+                    trevokeyless.encode_numbered_subaccount_address(
+                        workspace_id=trevokeyless.WorkspaceId(1),
+                        numbered_subaccount_id=bad_id,  # type: ignore[arg-type]
                         ss58_format=SS58_FORMAT,
                     )
-                with self.assertRaisesRegex(ValueError, r"^app_agent_id must be an integer in \[0, 4294967295\]"):
-                    trevokeyless.encode_named_address(
-                        app_agent_id=bad_id,  # type: ignore[arg-type]
+                with self.assertRaisesRegex(ValueError, r"^workspace_id must be an integer in \[0, 4294967295\]"):
+                    trevokeyless.encode_named_subaccount_address(
+                        workspace_id=bad_id,  # type: ignore[arg-type]
                         account_name=trevokeyless.AccountName("example123"),
                         ss58_format=SS58_FORMAT,
                     )
@@ -144,51 +146,53 @@ class TestEncodeIdValidation(unittest.TestCase):
         # Wrong types raise TypeError (Python convention, matching the TypeError for
         # non-string address/name parameters); out-of-range ints raise ValueError.
         for bad_id in [1.5, "123", None]:
-            with self.subTest(bad_id=bad_id), self.assertRaisesRegex(TypeError, "^app_agent_id must be an int"):
-                trevokeyless.encode_app_agent_address(bad_id, ss58_format=SS58_FORMAT)  # type: ignore[arg-type]
+            with self.subTest(bad_id=bad_id), self.assertRaisesRegex(TypeError, "^workspace_id must be an int"):
+                trevokeyless.encode_workspace_primary_address(bad_id, ss58_format=SS58_FORMAT)  # type: ignore[arg-type]
 
     def test_rejects_bool_ids(self: "TestEncodeIdValidation") -> None:
         # bool is an int subclass, but silently encoding True as 1 would hide a caller
         # bug that the TypeScript (Number.isInteger) and Rust (u32) implementations
         # reject; it is classified as a wrong type, not an out-of-range value.
-        # A bool cannot be wrapped in AppAgentId/TransactionalId either; the raw bool is passed
+        # A bool cannot be wrapped in WorkspaceId/NumberedSubaccountId either; the raw bool is passed
         # on purpose (the type: ignore simulates an untyped caller) so the encoder's own
         # runtime rejection is what gets tested.
         for bad_id in [True, False]:
             with self.subTest(bad_id=bad_id):
-                with self.assertRaisesRegex(TypeError, "^app_agent_id must be an int"):
-                    trevokeyless.encode_app_agent_address(bad_id, ss58_format=SS58_FORMAT)  # type: ignore[arg-type]
-                with self.assertRaisesRegex(TypeError, "^ta_id must be an int"):
-                    trevokeyless.encode_transactional_address(
-                        app_agent_id=trevokeyless.AppAgentId(1),
-                        ta_id=bad_id,  # type: ignore[arg-type]
+                with self.assertRaisesRegex(TypeError, "^workspace_id must be an int"):
+                    trevokeyless.encode_workspace_primary_address(bad_id, ss58_format=SS58_FORMAT)  # type: ignore[arg-type]
+                with self.assertRaisesRegex(TypeError, "^numbered_subaccount_id must be an int"):
+                    trevokeyless.encode_numbered_subaccount_address(
+                        workspace_id=trevokeyless.WorkspaceId(1),
+                        numbered_subaccount_id=bad_id,  # type: ignore[arg-type]
                         ss58_format=SS58_FORMAT,
                     )
 
     def test_accepts_u32_boundaries(self: "TestEncodeIdValidation") -> None:
         for good_id in [0, U32_MAX]:
             with self.subTest(good_id=good_id):
-                trevokeyless.encode_app_agent_address(trevokeyless.AppAgentId(good_id), ss58_format=SS58_FORMAT)
-                trevokeyless.encode_transactional_address(
-                    app_agent_id=trevokeyless.AppAgentId(good_id),
-                    ta_id=trevokeyless.TransactionalId(good_id),
+                trevokeyless.encode_workspace_primary_address(
+                    trevokeyless.WorkspaceId(good_id), ss58_format=SS58_FORMAT
+                )
+                trevokeyless.encode_numbered_subaccount_address(
+                    workspace_id=trevokeyless.WorkspaceId(good_id),
+                    numbered_subaccount_id=trevokeyless.NumberedSubaccountId(good_id),
                     ss58_format=SS58_FORMAT,
                 )
-                trevokeyless.encode_named_address(
-                    app_agent_id=trevokeyless.AppAgentId(good_id),
+                trevokeyless.encode_named_subaccount_address(
+                    workspace_id=trevokeyless.WorkspaceId(good_id),
                     account_name=trevokeyless.AccountName("example123"),
                     ss58_format=SS58_FORMAT,
                 )
 
-    def test_named_validates_id_before_name(self: "TestEncodeIdValidation") -> None:
+    def test_named_subaccount_validates_id_before_name(self: "TestEncodeIdValidation") -> None:
         # When both the id and the name are invalid, the id is reported first (argument
         # order), matching the TypeScript implementation. "bad@name!!" is 10 characters
         # but carries out-of-charset bytes, so the order decides which error wins.
         # Neither argument can be constructed as its nominal type - both are invalid, which is
         # the point - so both are passed raw, the type: ignore simulating an untyped caller.
-        with self.assertRaisesRegex(ValueError, r"^app_agent_id must be an integer in \[0, 4294967295\]"):
-            trevokeyless.encode_named_address(
-                app_agent_id=-1,  # type: ignore[arg-type]
+        with self.assertRaisesRegex(ValueError, r"^workspace_id must be an integer in \[0, 4294967295\]"):
+            trevokeyless.encode_named_subaccount_address(
+                workspace_id=-1,  # type: ignore[arg-type]
                 account_name="bad@name!!",  # type: ignore[arg-type]
                 ss58_format=SS58_FORMAT,
             )
@@ -203,45 +207,47 @@ class TestEncodeIdValidation(unittest.TestCase):
         # (the ignores below stand in for an untyped caller) to test the encoder's validation.
         for bad_id in [-1, U32_MAX + 1, 2**40]:
             with self.subTest(bad_id=bad_id):
-                with self.assertRaisesRegex(ValueError, r"^app_agent_id must be an integer in \[0, 4294967295\]"):
-                    trevokeyless.encode_app_agent_account_id(bad_id)  # type: ignore[arg-type]
-                with self.assertRaisesRegex(ValueError, r"^ta_id must be an integer in \[0, 4294967295\]"):
-                    trevokeyless.encode_transactional_account_id(
-                        app_agent_id=trevokeyless.AppAgentId(1),
-                        ta_id=bad_id,  # type: ignore[arg-type]
+                with self.assertRaisesRegex(ValueError, r"^workspace_id must be an integer in \[0, 4294967295\]"):
+                    trevokeyless.encode_workspace_primary_account_id(bad_id)  # type: ignore[arg-type]
+                with self.assertRaisesRegex(
+                    ValueError, r"^numbered_subaccount_id must be an integer in \[0, 4294967295\]"
+                ):
+                    trevokeyless.encode_numbered_subaccount_account_id(
+                        workspace_id=trevokeyless.WorkspaceId(1),
+                        numbered_subaccount_id=bad_id,  # type: ignore[arg-type]
                     )
-                with self.assertRaisesRegex(ValueError, r"^app_agent_id must be an integer in \[0, 4294967295\]"):
-                    trevokeyless.encode_named_account_id(
-                        app_agent_id=bad_id,  # type: ignore[arg-type]
+                with self.assertRaisesRegex(ValueError, r"^workspace_id must be an integer in \[0, 4294967295\]"):
+                    trevokeyless.encode_named_subaccount_account_id(
+                        workspace_id=bad_id,  # type: ignore[arg-type]
                         account_name=trevokeyless.AccountName("example123"),
                     )
 
     def test_account_id_encoders_reject_non_integer_ids(self: "TestEncodeIdValidation") -> None:
         for bad_id in [1.5, "123", None]:
             with self.subTest(bad_id=bad_id):
-                with self.assertRaisesRegex(TypeError, "^app_agent_id must be an int"):
-                    trevokeyless.encode_app_agent_account_id(bad_id)  # type: ignore[arg-type]
-                with self.assertRaisesRegex(TypeError, "^ta_id must be an int"):
-                    trevokeyless.encode_transactional_account_id(
-                        app_agent_id=trevokeyless.AppAgentId(1),
-                        ta_id=bad_id,  # type: ignore[arg-type]
+                with self.assertRaisesRegex(TypeError, "^workspace_id must be an int"):
+                    trevokeyless.encode_workspace_primary_account_id(bad_id)  # type: ignore[arg-type]
+                with self.assertRaisesRegex(TypeError, "^numbered_subaccount_id must be an int"):
+                    trevokeyless.encode_numbered_subaccount_account_id(
+                        workspace_id=trevokeyless.WorkspaceId(1),
+                        numbered_subaccount_id=bad_id,  # type: ignore[arg-type]
                     )
 
     def test_account_id_encoders_reject_bool_ids(self: "TestEncodeIdValidation") -> None:
-        # bools, likewise unconstructable as AppAgentId/TransactionalId: passed raw on purpose
+        # bools, likewise unconstructable as WorkspaceId/NumberedSubaccountId: passed raw on purpose
         # (type: ignore = untyped caller) so the encoder's runtime bool rejection is tested.
         for bad_id in [True, False]:
             with self.subTest(bad_id=bad_id):
-                with self.assertRaisesRegex(TypeError, "^app_agent_id must be an int"):
-                    trevokeyless.encode_app_agent_account_id(bad_id)  # type: ignore[arg-type]
-                with self.assertRaisesRegex(TypeError, "^ta_id must be an int"):
-                    trevokeyless.encode_transactional_account_id(
-                        app_agent_id=trevokeyless.AppAgentId(1),
-                        ta_id=bad_id,  # type: ignore[arg-type]
+                with self.assertRaisesRegex(TypeError, "^workspace_id must be an int"):
+                    trevokeyless.encode_workspace_primary_account_id(bad_id)  # type: ignore[arg-type]
+                with self.assertRaisesRegex(TypeError, "^numbered_subaccount_id must be an int"):
+                    trevokeyless.encode_numbered_subaccount_account_id(
+                        workspace_id=trevokeyless.WorkspaceId(1),
+                        numbered_subaccount_id=bad_id,  # type: ignore[arg-type]
                     )
-                with self.assertRaisesRegex(TypeError, "^app_agent_id must be an int"):
-                    trevokeyless.encode_named_account_id(
-                        app_agent_id=bad_id,  # type: ignore[arg-type]
+                with self.assertRaisesRegex(TypeError, "^workspace_id must be an int"):
+                    trevokeyless.encode_named_subaccount_account_id(
+                        workspace_id=bad_id,  # type: ignore[arg-type]
                         account_name=trevokeyless.AccountName("example123"),
                     )
 
@@ -259,78 +265,80 @@ class TestEncodeIdValidation(unittest.TestCase):
         ]:
             with self.subTest(name=name):
                 with self.assertRaises(trevokeyless.AccountNameError) as ctx:
-                    trevokeyless.encode_named_account_id(
-                        app_agent_id=trevokeyless.AppAgentId(1),
+                    trevokeyless.encode_named_subaccount_account_id(
+                        workspace_id=trevokeyless.WorkspaceId(1),
                         account_name=name,  # type: ignore[arg-type]
                     )
                 self.assertEqual(ctx.exception.kind, kind)
         with self.assertRaisesRegex(TypeError, "^name must be a str"):
-            trevokeyless.encode_named_account_id(
-                app_agent_id=trevokeyless.AppAgentId(1),
+            trevokeyless.encode_named_subaccount_account_id(
+                workspace_id=trevokeyless.WorkspaceId(1),
                 account_name=None,  # type: ignore[arg-type]
             )
 
     def test_account_id_encoders_are_keyword_only(self: "TestEncodeIdValidation") -> None:
         # As above: valid arguments, passed positionally on purpose ([call-arg]).
         with self.assertRaises(TypeError):
-            trevokeyless.encode_transactional_account_id(  # type: ignore[call-arg]
-                trevokeyless.AppAgentId(1), trevokeyless.TransactionalId(2)
+            trevokeyless.encode_numbered_subaccount_account_id(  # type: ignore[call-arg]
+                trevokeyless.WorkspaceId(1), trevokeyless.NumberedSubaccountId(2)
             )
         with self.assertRaises(TypeError):
-            trevokeyless.encode_named_account_id(  # type: ignore[call-arg]
-                trevokeyless.AppAgentId(1), trevokeyless.AccountName("test123456")
+            trevokeyless.encode_named_subaccount_account_id(  # type: ignore[call-arg]
+                trevokeyless.WorkspaceId(1), trevokeyless.AccountName("test123456")
             )
 
     def test_account_id_encoders_accept_u32_boundaries(self: "TestEncodeIdValidation") -> None:
         for good_id in [0, U32_MAX]:
             with self.subTest(good_id=good_id):
-                trevokeyless.encode_app_agent_account_id(trevokeyless.AppAgentId(good_id))
-                trevokeyless.encode_transactional_account_id(
-                    app_agent_id=trevokeyless.AppAgentId(good_id),
-                    ta_id=trevokeyless.TransactionalId(good_id),
+                trevokeyless.encode_workspace_primary_account_id(trevokeyless.WorkspaceId(good_id))
+                trevokeyless.encode_numbered_subaccount_account_id(
+                    workspace_id=trevokeyless.WorkspaceId(good_id),
+                    numbered_subaccount_id=trevokeyless.NumberedSubaccountId(good_id),
                 )
-                trevokeyless.encode_named_account_id(
-                    app_agent_id=trevokeyless.AppAgentId(good_id),
+                trevokeyless.encode_named_subaccount_account_id(
+                    workspace_id=trevokeyless.WorkspaceId(good_id),
                     account_name=trevokeyless.AccountName("example123"),
                 )
 
 
 class TestIdentifierTypes(unittest.TestCase):
-    """AppAgentId / TransactionalId are validating int subclasses, so an out-of-range
-    identifier fails where it is constructed - like the TypeScript appAgentId() /
-    transactionalId() factories - instead of only at the encoder."""
+    """WorkspaceId / NumberedSubaccountId are validating int subclasses, so an out-of-range
+    identifier fails where it is constructed - like the TypeScript workspaceId() /
+    numberedSubaccountId() factories - instead of only at the encoder."""
 
     def test_constructors_reject_out_of_range(self: "TestIdentifierTypes") -> None:
         for bad_id in [-1, U32_MAX + 1, 2**40]:
             with self.subTest(bad_id=bad_id):
-                with self.assertRaisesRegex(ValueError, r"^app_agent_id must be an integer in \[0, 4294967295\]"):
-                    trevokeyless.AppAgentId(bad_id)
-                with self.assertRaisesRegex(ValueError, r"^ta_id must be an integer in \[0, 4294967295\]"):
-                    trevokeyless.TransactionalId(bad_id)
+                with self.assertRaisesRegex(ValueError, r"^workspace_id must be an integer in \[0, 4294967295\]"):
+                    trevokeyless.WorkspaceId(bad_id)
+                with self.assertRaisesRegex(
+                    ValueError, r"^numbered_subaccount_id must be an integer in \[0, 4294967295\]"
+                ):
+                    trevokeyless.NumberedSubaccountId(bad_id)
 
     def test_constructors_reject_wrong_types(self: "TestIdentifierTypes") -> None:
         for bad_id in [1.5, "123", None, True, False]:
             with self.subTest(bad_id=bad_id):
-                with self.assertRaisesRegex(TypeError, "^app_agent_id must be an int"):
-                    trevokeyless.AppAgentId(bad_id)  # type: ignore[arg-type]
-                with self.assertRaisesRegex(TypeError, "^ta_id must be an int"):
-                    trevokeyless.TransactionalId(bad_id)  # type: ignore[arg-type]
+                with self.assertRaisesRegex(TypeError, "^workspace_id must be an int"):
+                    trevokeyless.WorkspaceId(bad_id)  # type: ignore[arg-type]
+                with self.assertRaisesRegex(TypeError, "^numbered_subaccount_id must be an int"):
+                    trevokeyless.NumberedSubaccountId(bad_id)  # type: ignore[arg-type]
 
     def test_identifiers_behave_like_ints(self: "TestIdentifierTypes") -> None:
-        app_agent_id = trevokeyless.AppAgentId(123)
-        self.assertEqual(app_agent_id, 123)
-        self.assertEqual(app_agent_id + 1, 124)
-        self.assertEqual(app_agent_id.to_bytes(4, byteorder="little"), (123).to_bytes(4, byteorder="little"))
-        self.assertEqual(hash(app_agent_id), hash(123))
-        self.assertIsInstance(app_agent_id, int)
+        workspace_id = trevokeyless.WorkspaceId(123)
+        self.assertEqual(workspace_id, 123)
+        self.assertEqual(workspace_id + 1, 124)
+        self.assertEqual(workspace_id.to_bytes(4, byteorder="little"), (123).to_bytes(4, byteorder="little"))
+        self.assertEqual(hash(workspace_id), hash(123))
+        self.assertIsInstance(workspace_id, int)
         # Equal identifiers of different kinds compare equal as ints; the distinction is
         # nominal (enforced by the type checker), not structural.
-        self.assertEqual(trevokeyless.TransactionalId(123), app_agent_id)
+        self.assertEqual(trevokeyless.NumberedSubaccountId(123), workspace_id)
 
     def test_decoders_return_validating_identifiers(self: "TestIdentifierTypes") -> None:
-        info = trevokeyless.decode_account_id("0x" + APP_AGENT_123.hex())
-        self.assertIsInstance(info, trevokeyless.AppAgentAccountInfo)
-        self.assertIsInstance(getattr(info, "app_agent_id", None), trevokeyless.AppAgentId)
+        info = trevokeyless.decode_account_id("0x" + PRIMARY_123.hex())
+        self.assertIsInstance(info, trevokeyless.WorkspacePrimaryAccountInfo)
+        self.assertIsInstance(getattr(info, "workspace_id", None), trevokeyless.WorkspaceId)
 
 
 class TestDecodeAccountIdTypedDecoders(unittest.TestCase):
@@ -338,45 +346,45 @@ class TestDecodeAccountIdTypedDecoders(unittest.TestCase):
     decoders, mirroring the Rust decode_*_account functions)."""
 
     def test_round_trips(self: "TestDecodeAccountIdTypedDecoders") -> None:
-        app_agent_account = trevokeyless.encode_app_agent_account_id(trevokeyless.AppAgentId(123))
-        self.assertEqual(trevokeyless.decode_app_agent_account_id(app_agent_account), 123)
+        workspace_primary_account = trevokeyless.encode_workspace_primary_account_id(trevokeyless.WorkspaceId(123))
+        self.assertEqual(trevokeyless.decode_workspace_primary_account_id(workspace_primary_account), 123)
 
-        transactional_account = trevokeyless.encode_transactional_account_id(
-            app_agent_id=trevokeyless.AppAgentId(123), ta_id=trevokeyless.TransactionalId(456)
+        numbered_subaccount = trevokeyless.encode_numbered_subaccount_account_id(
+            workspace_id=trevokeyless.WorkspaceId(123), numbered_subaccount_id=trevokeyless.NumberedSubaccountId(456)
         )
-        self.assertEqual(trevokeyless.decode_transactional_account_id(transactional_account), (123, 456))
+        self.assertEqual(trevokeyless.decode_numbered_subaccount_account_id(numbered_subaccount), (123, 456))
 
-        named_account = trevokeyless.encode_named_account_id(
-            app_agent_id=trevokeyless.AppAgentId(123), account_name=trevokeyless.AccountName("hot-wallet")
+        named_subaccount = trevokeyless.encode_named_subaccount_account_id(
+            workspace_id=trevokeyless.WorkspaceId(123), account_name=trevokeyless.AccountName("hot-wallet")
         )
-        self.assertEqual(trevokeyless.decode_named_account_id(named_account), (123, "hot-wallet"))
+        self.assertEqual(trevokeyless.decode_named_subaccount_account_id(named_subaccount), (123, "hot-wallet"))
 
     def test_type_mismatch_carries_expected_and_found(self: "TestDecodeAccountIdTypedDecoders") -> None:
-        app_agent_account = trevokeyless.encode_app_agent_account_id(trevokeyless.AppAgentId(123))
+        workspace_primary_account = trevokeyless.encode_workspace_primary_account_id(trevokeyless.WorkspaceId(123))
         for decode, expected in (
-            (trevokeyless.decode_transactional_account_id, AccountType.Transactional),
-            (trevokeyless.decode_named_account_id, AccountType.Named),
+            (trevokeyless.decode_numbered_subaccount_account_id, AccountType.NumberedSubaccount),
+            (trevokeyless.decode_named_subaccount_account_id, AccountType.NamedSubaccount),
         ):
             with self.subTest(expected=expected):
                 with self.assertRaises(AccountTypeMismatchError) as ctx:
-                    decode(app_agent_account)
+                    decode(workspace_primary_account)
                 self.assertIs(ctx.exception.expected, expected)
-                self.assertIs(ctx.exception.found, AccountType.AppAgent)
+                self.assertIs(ctx.exception.found, AccountType.Primary)
 
         # A regular (key-derived) account: Alice.
         alice = "0xd43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d"
         with self.assertRaises(AccountTypeMismatchError) as ctx_regular:
-            trevokeyless.decode_app_agent_account_id(alice)
-        self.assertIs(ctx_regular.exception.expected, AccountType.AppAgent)
+            trevokeyless.decode_workspace_primary_account_id(alice)
+        self.assertIs(ctx_regular.exception.expected, AccountType.Primary)
         self.assertIs(ctx_regular.exception.found, AccountType.Regular)
 
     def test_reject_malformed_hex(self: "TestDecodeAccountIdTypedDecoders") -> None:
         decoders = [
-            trevokeyless.decode_app_agent_account_id,
-            trevokeyless.decode_transactional_account_id,
-            trevokeyless.decode_named_account_id,
+            trevokeyless.decode_workspace_primary_account_id,
+            trevokeyless.decode_numbered_subaccount_account_id,
+            trevokeyless.decode_named_subaccount_account_id,
         ]
-        bad_inputs = ["", "0x", "0xdeadbeef", "0x" + "zz" * 32, "0x" + "00" * 33, APP_AGENT_123.hex()]
+        bad_inputs = ["", "0x", "0xdeadbeef", "0x" + "zz" * 32, "0x" + "00" * 33, PRIMARY_123.hex()]
         for decode in decoders:
             for bad in bad_inputs:
                 with (
@@ -387,12 +395,12 @@ class TestDecodeAccountIdTypedDecoders(unittest.TestCase):
 
     def test_reject_non_str(self: "TestDecodeAccountIdTypedDecoders") -> None:
         decoders = [
-            trevokeyless.decode_app_agent_account_id,
-            trevokeyless.decode_transactional_account_id,
-            trevokeyless.decode_named_account_id,
+            trevokeyless.decode_workspace_primary_account_id,
+            trevokeyless.decode_numbered_subaccount_account_id,
+            trevokeyless.decode_named_subaccount_account_id,
         ]
         for decode in decoders:
-            for bad in [None, 123, b"0x" + APP_AGENT_123.hex().encode()]:
+            for bad in [None, 123, b"0x" + PRIMARY_123.hex().encode()]:
                 with (
                     self.subTest(decoder=decode.__name__, input=bad),
                     self.assertRaisesRegex(TypeError, "^account_id must be a str"),
@@ -402,9 +410,9 @@ class TestDecodeAccountIdTypedDecoders(unittest.TestCase):
     def test_reject_ss58_addresses(self: "TestDecodeAccountIdTypedDecoders") -> None:
         # The account-id decoders take the raw form only; an SS58 address is not a
         # 0x-prefixed 64-hex string, so it fails the account-id contract.
-        address = trevokeyless.encode_app_agent_address(trevokeyless.AppAgentId(123), ss58_format=SS58_FORMAT)
+        address = trevokeyless.encode_workspace_primary_address(trevokeyless.WorkspaceId(123), ss58_format=SS58_FORMAT)
         with self.assertRaises(trevokeyless.ParseAccountIdError):
-            trevokeyless.decode_app_agent_account_id(address)
+            trevokeyless.decode_workspace_primary_account_id(address)
 
 
 class TestDecodeValidationOrder(unittest.TestCase):
@@ -443,7 +451,7 @@ class TestAccountIdLength(unittest.TestCase):
         # (decoded length 35, not the canonical 36). Permissive decoders that derive the
         # checksum length from the payload would accept this; it must be InvalidLength.
         # Mirrors the TypeScript one-byte-checksum test and the first ss58_invalid vector.
-        address = _raw_ss58(_format_prefix(SS58_FORMAT) + APP_AGENT_123, checksum_length=1)
+        address = _raw_ss58(_format_prefix(SS58_FORMAT) + PRIMARY_123, checksum_length=1)
         with self.assertRaises(Ss58Error) as ctx:
             trevokeyless.decode_address(address, ss58_format=SS58_FORMAT)
         self.assertEqual(ctx.exception.kind, "InvalidLength")
@@ -451,14 +459,14 @@ class TestAccountIdLength(unittest.TestCase):
     def test_rejects_33_byte_payload(self: "TestAccountIdLength") -> None:
         # A 33-byte payload (ECDSA-style public key) is legal generic SS58 but never a
         # 32-byte account id; its address is 51 chars, so the length pre-bound fires.
-        address = _raw_ss58(_format_prefix(SS58_FORMAT) + APP_AGENT_123 + b"\x00")
+        address = _raw_ss58(_format_prefix(SS58_FORMAT) + PRIMARY_123 + b"\x00")
         with self.assertRaises(Ss58Error) as ctx:
             trevokeyless.decode_address(address, ss58_format=SS58_FORMAT)
         self.assertEqual(ctx.exception.kind, "InvalidLength")
 
     def test_rejects_31_byte_payload(self: "TestAccountIdLength") -> None:
         # Not a legal SS58 length at all.
-        address = _raw_ss58(_format_prefix(SS58_FORMAT) + APP_AGENT_123[:31])
+        address = _raw_ss58(_format_prefix(SS58_FORMAT) + PRIMARY_123[:31])
         with self.assertRaises(Ss58Error) as ctx:
             trevokeyless.decode_address(address, ss58_format=SS58_FORMAT)
         self.assertEqual(ctx.exception.kind, "InvalidLength")
@@ -468,7 +476,7 @@ class TestMalformedSs58(unittest.TestCase):
     """Mirrors the Rust `tests_ss58.rs` rejection tests."""
 
     def test_rejects_tampered_ss58_checksum(self: "TestMalformedSs58") -> None:
-        address = trevokeyless.encode_app_agent_address(trevokeyless.AppAgentId(123), ss58_format=SS58_FORMAT)
+        address = trevokeyless.encode_workspace_primary_address(trevokeyless.WorkspaceId(123), ss58_format=SS58_FORMAT)
         payload = bytearray(_b58decode(address))
         payload[-1] ^= 0xFF
         tampered = _b58encode(bytes(payload))
@@ -477,33 +485,33 @@ class TestMalformedSs58(unittest.TestCase):
         self.assertEqual(ctx.exception.kind, "InvalidChecksum")
 
     def test_tampered_keyless_checksum_decodes_as_regular(self: "TestMalformedSs58") -> None:
-        # Corrupt a byte in the keyless checksum region (open part of an AppAgent account
+        # Corrupt a byte in the keyless checksum region (open part of a Workspace primary account
         # is bytes [0..5]) and rewrap in a valid SS58 envelope: the SS58 layer accepts it,
         # the keyless layer must demote it to Regular.
-        account = bytearray(APP_AGENT_123)
+        account = bytearray(PRIMARY_123)
         account[10] ^= 0xFF
         address = ss58_encode(bytes(account), SS58_FORMAT)
         info = trevokeyless.decode_address(address, ss58_format=SS58_FORMAT)
         self.assertIsInstance(info, trevokeyless.RegularAccountInfo)
-        self.assertFalse(hasattr(info, "app_agent_id"))
+        self.assertFalse(hasattr(info, "workspace_id"))
 
     def test_rejects_reserved_format(self: "TestMalformedSs58") -> None:
         # Reserved format 46, crafted with a valid checksum (the encoder refuses to
         # produce it).
         reserved_format = 46
-        address = _raw_ss58(_format_prefix(reserved_format) + APP_AGENT_123)
+        address = _raw_ss58(_format_prefix(reserved_format) + PRIMARY_123)
         with self.assertRaisesRegex(Ss58Error, "^SS58 format is invalid or reserved$") as ctx:
             trevokeyless.decode_address(address, ss58_format=reserved_format)
         self.assertEqual(ctx.exception.kind, "InvalidFormat")
         with self.assertRaises(Ss58Error) as encode_ctx:
-            ss58_encode(APP_AGENT_123, reserved_format)
+            ss58_encode(PRIMARY_123, reserved_format)
         self.assertEqual(encode_ctx.exception.kind, "InvalidFormat")
 
     def test_rejects_prefix_byte_in_reserved_range(self: "TestMalformedSs58") -> None:
         # Per the SS58 spec the first byte must be 0..=63 or 64..=127. A crafted address
         # with first byte 0x80 and a valid checksum must be rejected, exactly like the
         # Rust and TypeScript decoders.
-        address = _raw_ss58(bytes([0x80]) + APP_AGENT_123)
+        address = _raw_ss58(bytes([0x80]) + PRIMARY_123)
         with self.assertRaisesRegex(Ss58Error, "^SS58 format is invalid or reserved$") as ctx:
             trevokeyless.decode_address(address, ss58_format=128)
         self.assertEqual(ctx.exception.kind, "InvalidFormat")
@@ -518,12 +526,12 @@ class TestMalformedSs58(unittest.TestCase):
                 (small_format >> 8) | ((small_format & 0b0000_0000_0000_0011) << 6),
             ]
         )
-        address = _raw_ss58(noncanonical_prefix + APP_AGENT_123)
+        address = _raw_ss58(noncanonical_prefix + PRIMARY_123)
         info = trevokeyless.decode_address(address, ss58_format=small_format)
         # `assert isinstance` rather than assertIsInstance: it asserts the same thing and also
         # narrows the BlockchainAccountInfo union for the type checker.
-        assert isinstance(info, trevokeyless.AppAgentAccountInfo)  # noqa: S101 - isinstance narrowing for mypy
-        self.assertEqual(info.app_agent_id, 123)
+        assert isinstance(info, trevokeyless.WorkspacePrimaryAccountInfo)  # noqa: S101 - isinstance narrowing for mypy
+        self.assertEqual(info.workspace_id, 123)
 
     def test_rejects_garbage_input(self: "TestMalformedSs58") -> None:
         # All of these must raise ValueError (never IndexError or any other type).
@@ -583,7 +591,7 @@ class TestSurroundingWhitespace(unittest.TestCase):
     still checked explicitly before decoding."""
 
     def test_decode_rejects_surrounding_whitespace(self: "TestSurroundingWhitespace") -> None:
-        address = trevokeyless.encode_app_agent_address(trevokeyless.AppAgentId(123), ss58_format=SS58_FORMAT)
+        address = trevokeyless.encode_workspace_primary_address(trevokeyless.WorkspaceId(123), ss58_format=SS58_FORMAT)
         spellings = [
             address + " ",
             " " + address,
@@ -606,7 +614,7 @@ class TestSurroundingWhitespace(unittest.TestCase):
         # code points but 51 UTF-8 bytes, so the byte-length bound fires first - exactly
         # like the Rust decoder, which measures bytes. (The previous expectation of
         # InvalidBase58 pinned a Python-only divergence from the reference.)
-        address = trevokeyless.encode_app_agent_address(trevokeyless.AppAgentId(123), ss58_format=SS58_FORMAT)
+        address = trevokeyless.encode_workspace_primary_address(trevokeyless.WorkspaceId(123), ss58_format=SS58_FORMAT)
         with self.assertRaises(Ss58Error) as ctx:
             trevokeyless.decode_address(address + "\u00a0", ss58_format=SS58_FORMAT)
         self.assertEqual(ctx.exception.kind, "InvalidLength")
@@ -642,7 +650,7 @@ class TestUnpairedSurrogates(unittest.TestCase):
 
         # A canonical 49-character address with one appended surrogate: 50 code points
         # but 52 bytes - the byte bound fires first, like for any non-ASCII suffix.
-        address = trevokeyless.encode_app_agent_address(trevokeyless.AppAgentId(123), ss58_format=SS58_FORMAT)
+        address = trevokeyless.encode_workspace_primary_address(trevokeyless.WorkspaceId(123), ss58_format=SS58_FORMAT)
         with self.assertRaises(Ss58Error) as suffixed_ctx:
             trevokeyless.decode_address(address + "\ud800", ss58_format=SS58_FORMAT)
         self.assertEqual(suffixed_ctx.exception.kind, "InvalidLength")
@@ -745,23 +753,23 @@ class TestStrictCodecContract(unittest.TestCase):
         # exceeds the 50-character bound (checked first, like in the Rust decoder);
         # shorter "0x" strings fail the base58 charset ('0' and 'x' are excluded).
         with self.assertRaises(Ss58Error) as ctx:
-            ss58_decode("0x" + APP_AGENT_123.hex())
+            ss58_decode("0x" + PRIMARY_123.hex())
         self.assertEqual(ctx.exception.kind, "InvalidLength")
 
         with self.assertRaises(Ss58Error) as short_ctx:
-            ss58_decode("0x" + APP_AGENT_123.hex()[:40])
+            ss58_decode("0x" + PRIMARY_123.hex()[:40])
         self.assertEqual(short_ctx.exception.kind, "InvalidBase58")
 
     def test_ss58_decode_returns_account_bytes_and_format(self: "TestStrictCodecContract") -> None:
         # The expected format is deliberately not checked by the codec: it returns the
         # found format, and the caller compares only after full validation (the Rust
         # from_ss58check_with_version contract).
-        address = ss58_encode(APP_AGENT_123, SS58_FORMAT)
-        self.assertEqual(ss58_decode(address), (APP_AGENT_123, SS58_FORMAT))
+        address = ss58_encode(PRIMARY_123, SS58_FORMAT)
+        self.assertEqual(ss58_decode(address), (PRIMARY_123, SS58_FORMAT))
 
     def test_ss58_encode_accepts_bytes_only(self: "TestStrictCodecContract") -> None:
         # 32-byte payloads only; account-index and public-key sizes are rejected.
-        for bad_payload in [b"", b"\x07", bytes(8), APP_AGENT_123[:31], APP_AGENT_123 + b"\x00"]:
+        for bad_payload in [b"", b"\x07", bytes(8), PRIMARY_123[:31], PRIMARY_123 + b"\x00"]:
             with self.subTest(bad_payload=bad_payload):
                 with self.assertRaises(Ss58Error) as ctx:
                     ss58_encode(bad_payload, SS58_FORMAT)
@@ -784,19 +792,19 @@ class TestSs58FormatValidation(unittest.TestCase):
         for bad_format in [True, False, 5335.0, 5335.5, float("nan"), "5335", None]:
             with self.subTest(bad_format=bad_format):
                 with self.assertRaisesRegex(TypeError, "^ss58_format must be an int"):
-                    trevokeyless.encode_app_agent_address(
-                        trevokeyless.AppAgentId(123),
+                    trevokeyless.encode_workspace_primary_address(
+                        trevokeyless.WorkspaceId(123),
                         ss58_format=bad_format,  # type: ignore[arg-type]
                     )
                 with self.assertRaisesRegex(TypeError, "^ss58_format must be an int"):
-                    trevokeyless.encode_transactional_address(
-                        app_agent_id=trevokeyless.AppAgentId(123),
-                        ta_id=trevokeyless.TransactionalId(456),
+                    trevokeyless.encode_numbered_subaccount_address(
+                        workspace_id=trevokeyless.WorkspaceId(123),
+                        numbered_subaccount_id=trevokeyless.NumberedSubaccountId(456),
                         ss58_format=bad_format,  # type: ignore[arg-type]
                     )
                 with self.assertRaisesRegex(TypeError, "^ss58_format must be an int"):
-                    trevokeyless.encode_named_address(
-                        app_agent_id=trevokeyless.AppAgentId(123),
+                    trevokeyless.encode_named_subaccount_address(
+                        workspace_id=trevokeyless.WorkspaceId(123),
                         account_name=trevokeyless.AccountName("example123"),
                         ss58_format=bad_format,  # type: ignore[arg-type]
                     )
@@ -805,22 +813,22 @@ class TestSs58FormatValidation(unittest.TestCase):
         for bad_format in [-1, 16384]:
             with self.subTest(bad_format=bad_format):
                 with self.assertRaisesRegex(ValueError, r"^ss58_format must be an integer in \[0, 16383\]"):
-                    trevokeyless.encode_app_agent_address(trevokeyless.AppAgentId(123), ss58_format=bad_format)
+                    trevokeyless.encode_workspace_primary_address(trevokeyless.WorkspaceId(123), ss58_format=bad_format)
                 with self.assertRaisesRegex(ValueError, r"^ss58_format must be an integer in \[0, 16383\]"):
-                    trevokeyless.encode_transactional_address(
-                        app_agent_id=trevokeyless.AppAgentId(123),
-                        ta_id=trevokeyless.TransactionalId(456),
+                    trevokeyless.encode_numbered_subaccount_address(
+                        workspace_id=trevokeyless.WorkspaceId(123),
+                        numbered_subaccount_id=trevokeyless.NumberedSubaccountId(456),
                         ss58_format=bad_format,
                     )
                 with self.assertRaisesRegex(ValueError, r"^ss58_format must be an integer in \[0, 16383\]"):
-                    trevokeyless.encode_named_address(
-                        app_agent_id=trevokeyless.AppAgentId(123),
+                    trevokeyless.encode_named_subaccount_address(
+                        workspace_id=trevokeyless.WorkspaceId(123),
                         account_name=trevokeyless.AccountName("example123"),
                         ss58_format=bad_format,
                     )
 
     def test_decode_rejects_wrong_type_formats(self: "TestSs58FormatValidation") -> None:
-        address = trevokeyless.encode_app_agent_address(trevokeyless.AppAgentId(123), ss58_format=SS58_FORMAT)
+        address = trevokeyless.encode_workspace_primary_address(trevokeyless.WorkspaceId(123), ss58_format=SS58_FORMAT)
         for bad_format in [True, 5335.0, 5335.5, float("nan"), None]:
             with (
                 self.subTest(bad_format=bad_format),
@@ -829,7 +837,7 @@ class TestSs58FormatValidation(unittest.TestCase):
                 trevokeyless.decode_address(address, ss58_format=bad_format)  # type: ignore[arg-type]
 
     def test_decode_rejects_out_of_range_formats(self: "TestSs58FormatValidation") -> None:
-        address = trevokeyless.encode_app_agent_address(trevokeyless.AppAgentId(123), ss58_format=SS58_FORMAT)
+        address = trevokeyless.encode_workspace_primary_address(trevokeyless.WorkspaceId(123), ss58_format=SS58_FORMAT)
         for bad_format in [-1, 16384]:
             with (
                 self.subTest(bad_format=bad_format),
@@ -841,16 +849,18 @@ class TestSs58FormatValidation(unittest.TestCase):
         # Raw account ids carry no SS58 format; decode_account_id therefore has no
         # ss58_format parameter at all.
         with self.assertRaises(TypeError):
-            trevokeyless.decode_account_id("0x" + APP_AGENT_123.hex(), 5335)  # type: ignore[call-arg]
+            trevokeyless.decode_account_id("0x" + PRIMARY_123.hex(), 5335)  # type: ignore[call-arg]
 
     def test_format_boundaries_accepted(self: "TestSs58FormatValidation") -> None:
         for good_format in [0, 16383]:
             with self.subTest(good_format=good_format):
-                address = trevokeyless.encode_app_agent_address(trevokeyless.AppAgentId(123), ss58_format=good_format)
-                self.assertEqual(trevokeyless.decode_app_agent_address(address, ss58_format=good_format), 123)
+                address = trevokeyless.encode_workspace_primary_address(
+                    trevokeyless.WorkspaceId(123), ss58_format=good_format
+                )
+                self.assertEqual(trevokeyless.decode_workspace_primary_address(address, ss58_format=good_format), 123)
 
     def test_reserved_formats_are_valid_expected_decode_inputs(self: "TestSs58FormatValidation") -> None:
-        address = trevokeyless.encode_app_agent_address(trevokeyless.AppAgentId(123), ss58_format=SS58_FORMAT)
+        address = trevokeyless.encode_workspace_primary_address(trevokeyless.WorkspaceId(123), ss58_format=SS58_FORMAT)
         for reserved in [46, 47]:
             with self.subTest(reserved=reserved), self.assertRaises(Ss58Error) as ctx:
                 trevokeyless.decode_address(address, ss58_format=reserved)
@@ -871,7 +881,7 @@ class TestSs58FormatValidation(unittest.TestCase):
                 self.subTest(reserved=reserved),
                 self.assertRaisesRegex(ValueError, "^ss58_format must not be a reserved format"),
             ):
-                trevokeyless.encode_app_agent_address(trevokeyless.AppAgentId(123), ss58_format=reserved)
+                trevokeyless.encode_workspace_primary_address(trevokeyless.WorkspaceId(123), ss58_format=reserved)
 
     def test_reserved_format_rejection_is_not_an_ss58_error(self: "TestSs58FormatValidation") -> None:
         # The regression this guards: 46/47 used to fall through to the SS58 layer and raise
@@ -879,7 +889,7 @@ class TestSs58FormatValidation(unittest.TestCase):
         # bare `except ValueError` that re-raised Ss58Error saw two different types for the
         # same mistake depending only on *how* the format was unusable.
         with self.assertRaises(ValueError) as ctx:
-            trevokeyless.encode_app_agent_address(trevokeyless.AppAgentId(123), ss58_format=46)
+            trevokeyless.encode_workspace_primary_address(trevokeyless.WorkspaceId(123), ss58_format=46)
         self.assertNotIsInstance(ctx.exception, Ss58Error)
 
 
@@ -888,29 +898,29 @@ class TestHexAccountIdContract(unittest.TestCase):
     anything else is rejected. decode_address accepts SS58 addresses only."""
 
     def test_valid_hex_account_id_is_classified(self: "TestHexAccountIdContract") -> None:
-        info = trevokeyless.decode_account_id("0x" + APP_AGENT_123.hex())
+        info = trevokeyless.decode_account_id("0x" + PRIMARY_123.hex())
         # `assert isinstance` rather than assertIsInstance: it asserts the same thing and also
         # narrows the BlockchainAccountInfo union for the type checker.
-        assert isinstance(info, trevokeyless.AppAgentAccountInfo)  # noqa: S101 - isinstance narrowing for mypy
-        self.assertEqual(info.app_agent_id, 123)
-        self.assertEqual(info.account_id, "0x" + APP_AGENT_123.hex())
+        assert isinstance(info, trevokeyless.WorkspacePrimaryAccountInfo)  # noqa: S101 - isinstance narrowing for mypy
+        self.assertEqual(info.workspace_id, 123)
+        self.assertEqual(info.account_id, "0x" + PRIMARY_123.hex())
         # Raw account bytes carry no address; encode_address renders one explicitly.
         self.assertIsNone(info.address)
 
     def test_uppercase_hex_is_normalized(self: "TestHexAccountIdContract") -> None:
-        info = trevokeyless.decode_account_id("0x" + APP_AGENT_123.hex().upper())
-        self.assertIs(info.account_type, AccountType.AppAgent)
-        self.assertEqual(info.account_id, "0x" + APP_AGENT_123.hex())
+        info = trevokeyless.decode_account_id("0x" + PRIMARY_123.hex().upper())
+        self.assertIs(info.account_type, AccountType.Primary)
+        self.assertEqual(info.account_id, "0x" + PRIMARY_123.hex())
         self.assertIsNone(info.address)
 
     def test_rejects_hex_of_wrong_length(self: "TestHexAccountIdContract") -> None:
-        for bad_hex in ["0x", "0xdeadbeef", "0x" + APP_AGENT_123.hex() + "00", "0xabc"]:
+        for bad_hex in ["0x", "0xdeadbeef", "0x" + PRIMARY_123.hex() + "00", "0xabc"]:
             with self.subTest(bad_hex=bad_hex), self.assertRaisesRegex(ValueError, "^Invalid hex account id"):
                 trevokeyless.decode_account_id(bad_hex)
 
     def test_rejects_invalid_hex(self: "TestHexAccountIdContract") -> None:
         # Wrong charset, an uppercase "0X" prefix, and a missing prefix are all rejected.
-        for bad_hex in ["0xzz" + "00" * 31, "0X" + APP_AGENT_123.hex(), APP_AGENT_123.hex()]:
+        for bad_hex in ["0xzz" + "00" * 31, "0X" + PRIMARY_123.hex(), PRIMARY_123.hex()]:
             with self.subTest(bad_hex=bad_hex), self.assertRaisesRegex(ValueError, "^Invalid hex account id"):
                 trevokeyless.decode_account_id(bad_hex)
 
@@ -919,7 +929,7 @@ class TestHexAccountIdContract(unittest.TestCase):
         # characters; whitespace anywhere in the hex digits must be rejected (the Rust
         # AccountId32 has no string form at all, the TS implementation uses the same
         # strict regular expression).
-        clean = APP_AGENT_123.hex()
+        clean = PRIMARY_123.hex()
         spaced_inputs = [
             "0x" + clean[:8] + " " + clean[8:],  # space inside
             "0x" + clean + " ",  # trailing space
@@ -934,7 +944,7 @@ class TestHexAccountIdContract(unittest.TestCase):
         # SS58 addresses and raw account ids are separate input classes: a raw account
         # id carries no SS58 format, so accepting it here would silently bypass the
         # expected-format check.
-        for hex_input in ["0x" + APP_AGENT_123.hex(), "0x" + APP_AGENT_123.hex()[:46]]:
+        for hex_input in ["0x" + PRIMARY_123.hex(), "0x" + PRIMARY_123.hex()[:46]]:
             with (
                 self.subTest(hex_input=hex_input),
                 self.assertRaisesRegex(
@@ -943,7 +953,7 @@ class TestHexAccountIdContract(unittest.TestCase):
             ):
                 trevokeyless.decode_address(hex_input, ss58_format=SS58_FORMAT)
         with self.assertRaisesRegex(ValueError, "use decode_account_id"):
-            trevokeyless.is_keyless_address("0x" + APP_AGENT_123.hex(), ss58_format=SS58_FORMAT)
+            trevokeyless.is_keyless_address("0x" + PRIMARY_123.hex(), ss58_format=SS58_FORMAT)
 
 
 class TestEncodeAddress(unittest.TestCase):
@@ -951,23 +961,23 @@ class TestEncodeAddress(unittest.TestCase):
     canonical SS58 address, mirroring AccountId32::to_ss58check_with_version."""
 
     def test_round_trips_with_decode_address(self: "TestEncodeAddress") -> None:
-        hex_account = "0x" + APP_AGENT_123.hex()
+        hex_account = "0x" + PRIMARY_123.hex()
         address = trevokeyless.encode_address(hex_account, ss58_format=SS58_FORMAT)
         self.assertEqual(
             address,
-            trevokeyless.encode_app_agent_address(trevokeyless.AppAgentId(123), ss58_format=SS58_FORMAT),
+            trevokeyless.encode_workspace_primary_address(trevokeyless.WorkspaceId(123), ss58_format=SS58_FORMAT),
         )
         self.assertEqual(trevokeyless.decode_address(address, ss58_format=SS58_FORMAT).account_id, hex_account)
 
     def test_default_format_is_trevo(self: "TestEncodeAddress") -> None:
-        hex_account = "0x" + APP_AGENT_123.hex()
+        hex_account = "0x" + PRIMARY_123.hex()
         self.assertEqual(
             trevokeyless.encode_address(hex_account),
-            trevokeyless.encode_app_agent_address(trevokeyless.AppAgentId(123)),
+            trevokeyless.encode_workspace_primary_address(trevokeyless.WorkspaceId(123)),
         )
 
     def test_rejects_invalid_hex(self: "TestEncodeAddress") -> None:
-        clean = APP_AGENT_123.hex()
+        clean = PRIMARY_123.hex()
         for bad_hex in [
             "",
             "0x",
@@ -981,7 +991,7 @@ class TestEncodeAddress(unittest.TestCase):
                 trevokeyless.encode_address(bad_hex)
 
     def test_rejects_invalid_formats(self: "TestEncodeAddress") -> None:
-        hex_account = "0x" + APP_AGENT_123.hex()
+        hex_account = "0x" + PRIMARY_123.hex()
         for wrong_type_format in [True, 5335.0, None]:
             with (
                 self.subTest(wrong_type_format=wrong_type_format),
@@ -1024,36 +1034,36 @@ class TestKeylessEncoderValidationOrder(unittest.TestCase):
     other with every suite green."""
 
     def test_identifier_and_name_errors_win_over_the_format(self) -> None:
-        with self.assertRaisesRegex(ValueError, r"^app_agent_id must be an integer"):
-            trevokeyless.encode_app_agent_address(-1, ss58_format=99999)  # type: ignore[arg-type]
-        with self.assertRaisesRegex(ValueError, r"^app_agent_id must be an integer"):
-            trevokeyless.encode_transactional_address(
-                app_agent_id=-1,  # type: ignore[arg-type]
-                ta_id=-1,  # type: ignore[arg-type]
+        with self.assertRaisesRegex(ValueError, r"^workspace_id must be an integer"):
+            trevokeyless.encode_workspace_primary_address(-1, ss58_format=99999)  # type: ignore[arg-type]
+        with self.assertRaisesRegex(ValueError, r"^workspace_id must be an integer"):
+            trevokeyless.encode_numbered_subaccount_address(
+                workspace_id=-1,  # type: ignore[arg-type]
+                numbered_subaccount_id=-1,  # type: ignore[arg-type]
                 ss58_format=99999,
             )
-        with self.assertRaisesRegex(ValueError, r"^ta_id must be an integer"):
-            trevokeyless.encode_transactional_address(
-                app_agent_id=trevokeyless.AppAgentId(1),
-                ta_id=-1,  # type: ignore[arg-type]
+        with self.assertRaisesRegex(ValueError, r"^numbered_subaccount_id must be an integer"):
+            trevokeyless.encode_numbered_subaccount_address(
+                workspace_id=trevokeyless.WorkspaceId(1),
+                numbered_subaccount_id=-1,  # type: ignore[arg-type]
                 ss58_format=99999,
             )
         with self.assertRaises(trevokeyless.AccountNameError):
-            trevokeyless.encode_named_address(
-                app_agent_id=trevokeyless.AppAgentId(1),
+            trevokeyless.encode_named_subaccount_address(
+                workspace_id=trevokeyless.WorkspaceId(1),
                 account_name="bad",  # type: ignore[arg-type]
                 ss58_format=99999,
             )
-        # app_agent_id before the name: declaration order within the open part too.
-        with self.assertRaisesRegex(ValueError, r"^app_agent_id must be an integer"):
-            trevokeyless.encode_named_address(
-                app_agent_id=-1,  # type: ignore[arg-type]
+        # workspace_id before the name: declaration order within the open part too.
+        with self.assertRaisesRegex(ValueError, r"^workspace_id must be an integer"):
+            trevokeyless.encode_named_subaccount_address(
+                workspace_id=-1,  # type: ignore[arg-type]
                 account_name="bad",  # type: ignore[arg-type]
                 ss58_format=99999,
             )
         # With only the format wrong, the format error still surfaces.
         with self.assertRaisesRegex(ValueError, r"^ss58_format must be an integer"):
-            trevokeyless.encode_app_agent_address(trevokeyless.AppAgentId(123), ss58_format=99999)
+            trevokeyless.encode_workspace_primary_address(trevokeyless.WorkspaceId(123), ss58_format=99999)
 
 
 class TestStringParameterTypes(unittest.TestCase):
@@ -1070,9 +1080,9 @@ class TestStringParameterTypes(unittest.TestCase):
     def test_delegating_decoders_reject_non_str(self: "TestStringParameterTypes") -> None:
         delegating = [
             trevokeyless.is_keyless_address,
-            trevokeyless.decode_app_agent_address,
-            trevokeyless.decode_transactional_address,
-            trevokeyless.decode_named_address,
+            trevokeyless.decode_workspace_primary_address,
+            trevokeyless.decode_numbered_subaccount_address,
+            trevokeyless.decode_named_subaccount_address,
         ]
         for fn in delegating:
             with self.subTest(fn=fn.__name__), self.assertRaisesRegex(TypeError, "^blockchain_address must be a str"):
@@ -1087,12 +1097,12 @@ class TestStringParameterTypes(unittest.TestCase):
         with self.assertRaisesRegex(TypeError, "^account_id must be a str"):
             trevokeyless.encode_address(None)  # type: ignore[arg-type]
 
-    def test_encode_named_address_rejects_non_str_name(self: "TestStringParameterTypes") -> None:
+    def test_encode_named_subaccount_address_rejects_non_str_name(self: "TestStringParameterTypes") -> None:
         # bytes previously fell through to the charset check and raised ValueError;
         # a non-str name is a type error, not a charset error.
         for bad in [None, b"hot-wallet", 123]:
             with self.subTest(bad=bad), self.assertRaisesRegex(TypeError, "^name must be a str"):
-                trevokeyless.encode_named_address(app_agent_id=trevokeyless.AppAgentId(1), account_name=bad)  # type: ignore[arg-type]
+                trevokeyless.encode_named_subaccount_address(workspace_id=trevokeyless.WorkspaceId(1), account_name=bad)  # type: ignore[arg-type]
 
 
 class TestIsKeylessAddress(unittest.TestCase):
@@ -1100,14 +1110,14 @@ class TestIsKeylessAddress(unittest.TestCase):
 
     def test_keyless_addresses(self: "TestIsKeylessAddress") -> None:
         keyless_addresses = [
-            trevokeyless.encode_app_agent_address(trevokeyless.AppAgentId(1), ss58_format=SS58_FORMAT),
-            trevokeyless.encode_transactional_address(
-                app_agent_id=trevokeyless.AppAgentId(1),
-                ta_id=trevokeyless.TransactionalId(2),
+            trevokeyless.encode_workspace_primary_address(trevokeyless.WorkspaceId(1), ss58_format=SS58_FORMAT),
+            trevokeyless.encode_numbered_subaccount_address(
+                workspace_id=trevokeyless.WorkspaceId(1),
+                numbered_subaccount_id=trevokeyless.NumberedSubaccountId(2),
                 ss58_format=SS58_FORMAT,
             ),
-            trevokeyless.encode_named_address(
-                app_agent_id=trevokeyless.AppAgentId(1),
+            trevokeyless.encode_named_subaccount_address(
+                workspace_id=trevokeyless.WorkspaceId(1),
                 account_name=trevokeyless.AccountName("test123456"),
                 ss58_format=SS58_FORMAT,
             ),
@@ -1132,17 +1142,17 @@ class TestBlockchainAccountInfoValueSemantics(unittest.TestCase):
 
     def test_is_immutable(self: "TestBlockchainAccountInfoValueSemantics") -> None:
         info = trevokeyless.decode_address(
-            trevokeyless.encode_app_agent_address(trevokeyless.AppAgentId(123), ss58_format=SS58_FORMAT),
+            trevokeyless.encode_workspace_primary_address(trevokeyless.WorkspaceId(123), ss58_format=SS58_FORMAT),
             ss58_format=SS58_FORMAT,
         )
-        assert isinstance(info, trevokeyless.AppAgentAccountInfo)  # noqa: S101 - isinstance narrowing for mypy
+        assert isinstance(info, trevokeyless.WorkspacePrimaryAccountInfo)  # noqa: S101 - isinstance narrowing for mypy
         with self.assertRaises(dataclasses.FrozenInstanceError):
             # Assigning to a frozen dataclass field is the point of the test; mypy rejects it
             # statically ([misc]), the runtime must reject it too.
-            info.app_agent_id = trevokeyless.AppAgentId(124)  # type: ignore[misc]
+            info.workspace_id = trevokeyless.WorkspaceId(124)  # type: ignore[misc]
 
     def test_is_hashable(self: "TestBlockchainAccountInfoValueSemantics") -> None:
-        address = trevokeyless.encode_app_agent_address(trevokeyless.AppAgentId(123), ss58_format=SS58_FORMAT)
+        address = trevokeyless.encode_workspace_primary_address(trevokeyless.WorkspaceId(123), ss58_format=SS58_FORMAT)
         info_a = trevokeyless.decode_address(address, ss58_format=SS58_FORMAT)
         info_b = trevokeyless.decode_address(address, ss58_format=SS58_FORMAT)
         self.assertEqual(info_a, info_b)
@@ -1152,32 +1162,32 @@ class TestBlockchainAccountInfoValueSemantics(unittest.TestCase):
         self: "TestBlockchainAccountInfoValueSemantics",
     ) -> None:
         regular = trevokeyless.decode_account_id("0x" + "00" * 32)
-        app_agent = trevokeyless.decode_account_id("0x" + APP_AGENT_123.hex())
-        transactional = trevokeyless.decode_account_id(
-            trevokeyless.encode_transactional_account_id(
-                app_agent_id=trevokeyless.AppAgentId(1),
-                ta_id=trevokeyless.TransactionalId(2),
+        primary = trevokeyless.decode_account_id("0x" + PRIMARY_123.hex())
+        numbered_subaccount = trevokeyless.decode_account_id(
+            trevokeyless.encode_numbered_subaccount_account_id(
+                workspace_id=trevokeyless.WorkspaceId(1),
+                numbered_subaccount_id=trevokeyless.NumberedSubaccountId(2),
             )
         )
-        named = trevokeyless.decode_account_id(
-            trevokeyless.encode_named_account_id(
-                app_agent_id=trevokeyless.AppAgentId(1),
+        named_subaccount = trevokeyless.decode_account_id(
+            trevokeyless.encode_named_subaccount_account_id(
+                workspace_id=trevokeyless.WorkspaceId(1),
                 account_name=trevokeyless.AccountName("test123456"),
             )
         )
 
         self.assertEqual(set(regular.__slots__), {"address", "account_id", "account_type"})
         self.assertEqual(
-            set(app_agent.__slots__),
-            {"address", "account_id", "account_type", "app_agent_id"},
+            set(primary.__slots__),
+            {"address", "account_id", "account_type", "workspace_id"},
         )
         self.assertEqual(
-            set(transactional.__slots__),
-            {"address", "account_id", "account_type", "app_agent_id", "ta_id"},
+            set(numbered_subaccount.__slots__),
+            {"address", "account_id", "account_type", "workspace_id", "numbered_subaccount_id"},
         )
         self.assertEqual(
-            set(named.__slots__),
-            {"address", "account_id", "account_type", "app_agent_id", "account_name"},
+            set(named_subaccount.__slots__),
+            {"address", "account_id", "account_type", "workspace_id", "account_name"},
         )
 
 
@@ -1186,7 +1196,7 @@ class TestSs58FormatMismatchError(unittest.TestCase):
     Rust ``Ss58Error::UnexpectedFormat`` variant."""
 
     def test_carries_expected_and_found(self: "TestSs58FormatMismatchError") -> None:
-        substrate_generic = trevokeyless.encode_app_agent_address(trevokeyless.AppAgentId(123), ss58_format=42)
+        substrate_generic = trevokeyless.encode_workspace_primary_address(trevokeyless.WorkspaceId(123), ss58_format=42)
         with self.assertRaises(trevokeyless.Ss58FormatMismatchError) as ctx:
             trevokeyless.decode_address(substrate_generic, ss58_format=SS58_FORMAT)
         self.assertEqual(ctx.exception.expected, SS58_FORMAT)
@@ -1199,7 +1209,9 @@ class TestSs58FormatMismatchError(unittest.TestCase):
         self.assertEqual(str(ctx.exception), "Expected SS58 format 5335 but found 42")
 
     def test_raised_for_two_byte_prefix_addresses(self: "TestSs58FormatMismatchError") -> None:
-        trevo_address = trevokeyless.encode_app_agent_address(trevokeyless.AppAgentId(123), ss58_format=SS58_FORMAT)
+        trevo_address = trevokeyless.encode_workspace_primary_address(
+            trevokeyless.WorkspaceId(123), ss58_format=SS58_FORMAT
+        )
         with self.assertRaises(trevokeyless.Ss58FormatMismatchError) as ctx:
             trevokeyless.decode_address(trevo_address, ss58_format=16383)
         self.assertEqual((ctx.exception.expected, ctx.exception.found), (16383, SS58_FORMAT))
@@ -1232,7 +1244,7 @@ class TestSs58FormatMismatchError(unittest.TestCase):
         # the expected format is compared only after the checksum has verified, exactly
         # like the Rust from_ss58check (the format mismatch error must not claim that a
         # corrupt string is "a valid address of another network").
-        substrate_generic = trevokeyless.encode_app_agent_address(trevokeyless.AppAgentId(123), ss58_format=42)
+        substrate_generic = trevokeyless.encode_workspace_primary_address(trevokeyless.WorkspaceId(123), ss58_format=42)
         payload = bytearray(_b58decode(substrate_generic))
         payload[-1] ^= 0xFF
         corrupted = _b58encode(bytes(payload))
@@ -1243,7 +1255,7 @@ class TestSs58FormatMismatchError(unittest.TestCase):
 
     def test_length_failure_wins_over_format_mismatch(self: "TestSs58FormatMismatchError") -> None:
         # Same ordering for structurally invalid payloads of a non-expected format.
-        truncated_payload = _format_prefix(42) + APP_AGENT_123[:31]
+        truncated_payload = _format_prefix(42) + PRIMARY_123[:31]
         address = _raw_ss58(truncated_payload)
         with self.assertRaises(Ss58Error) as ctx:
             trevokeyless.decode_address(address, ss58_format=SS58_FORMAT)
@@ -1253,47 +1265,49 @@ class TestSs58FormatMismatchError(unittest.TestCase):
 
 class TestAccountTypeMismatchError(unittest.TestCase):
     def test_carries_expected_and_found(self: "TestAccountTypeMismatchError") -> None:
-        named_address = trevokeyless.encode_named_address(
-            app_agent_id=trevokeyless.AppAgentId(1),
+        named_subaccount_address = trevokeyless.encode_named_subaccount_address(
+            workspace_id=trevokeyless.WorkspaceId(1),
             account_name=trevokeyless.AccountName("test123456"),
             ss58_format=SS58_FORMAT,
         )
         with self.assertRaises(AccountTypeMismatchError) as ctx:
-            trevokeyless.decode_app_agent_address(named_address, ss58_format=SS58_FORMAT)
-        self.assertIs(ctx.exception.expected, AccountType.AppAgent)
-        self.assertIs(ctx.exception.found, AccountType.Named)
+            trevokeyless.decode_workspace_primary_address(named_subaccount_address, ss58_format=SS58_FORMAT)
+        self.assertIs(ctx.exception.expected, AccountType.Primary)
+        self.assertIs(ctx.exception.found, AccountType.NamedSubaccount)
         # Backwards compatibility: the error is still a ValueError. The message renders
-        # the plain type name ("Named"), like the TypeScript implementation.
+        # the plain type name ("NamedSubaccount"), like the TypeScript implementation.
         self.assertIsInstance(ctx.exception, ValueError)
         self.assertEqual(
             str(ctx.exception),
-            "Provided address is not an AppAgent address but is a Named address",
+            "Provided address is not a Primary address but is a NamedSubaccount address",
         )
 
     def test_article_agrees_with_found_type(self: "TestAccountTypeMismatchError") -> None:
         # The article must agree with both type names, not only the expected one:
-        # when the found type is AppAgent, the found side must read "an AppAgent".
-        app_agent_address = trevokeyless.encode_app_agent_address(trevokeyless.AppAgentId(1), ss58_format=SS58_FORMAT)
+        # the message uses the same article for expected and found account types.
+        workspace_primary_address = trevokeyless.encode_workspace_primary_address(
+            trevokeyless.WorkspaceId(1), ss58_format=SS58_FORMAT
+        )
         with self.assertRaises(AccountTypeMismatchError) as ctx:
-            trevokeyless.decode_transactional_address(app_agent_address, ss58_format=SS58_FORMAT)
-        self.assertIs(ctx.exception.expected, AccountType.Transactional)
-        self.assertIs(ctx.exception.found, AccountType.AppAgent)
+            trevokeyless.decode_numbered_subaccount_address(workspace_primary_address, ss58_format=SS58_FORMAT)
+        self.assertIs(ctx.exception.expected, AccountType.NumberedSubaccount)
+        self.assertIs(ctx.exception.found, AccountType.Primary)
         self.assertEqual(
             str(ctx.exception),
-            "Provided address is not a Transactional address but is an AppAgent address",
+            "Provided address is not a NumberedSubaccount address but is a Primary address",
         )
 
     def test_direct_construction_rejects_bool(self: "TestAccountTypeMismatchError") -> None:
-        # bool subclasses int, so True would otherwise coerce to AccountType.AppAgent
+        # bool subclasses int, so True would otherwise coerce to AccountType.Primary
         # through the IntEnum call; the package-wide convention is that bool never
         # stands in for an int. The plain numeric values (0-3) keep coercing.
         with self.assertRaises(TypeError):
-            AccountTypeMismatchError(True, AccountType.Named)  # type: ignore[arg-type]
+            AccountTypeMismatchError(True, AccountType.NamedSubaccount)  # type: ignore[arg-type]
         with self.assertRaises(TypeError):
-            AccountTypeMismatchError(AccountType.AppAgent, False)  # type: ignore[arg-type]
+            AccountTypeMismatchError(AccountType.Primary, False)  # type: ignore[arg-type]
         numeric = AccountTypeMismatchError(1, 3)  # type: ignore[arg-type]
-        self.assertIs(numeric.expected, AccountType.AppAgent)
-        self.assertIs(numeric.found, AccountType.Named)
+        self.assertIs(numeric.expected, AccountType.Primary)
+        self.assertIs(numeric.found, AccountType.NamedSubaccount)
 
 
 class TestExceptionsSurviveSerialization(unittest.TestCase):
@@ -1314,7 +1328,7 @@ class TestExceptionsSurviveSerialization(unittest.TestCase):
             Ss58FormatMismatchError(SS58_FORMAT_TREVO_ASSET_HUB, 42),
             AccountNameError("InvalidLength"),
             AccountNameError("InvalidCharacter"),
-            AccountTypeMismatchError(AccountType.Named, AccountType.Regular),
+            AccountTypeMismatchError(AccountType.NamedSubaccount, AccountType.Regular),
             ParseAccountIdError(),
             NotAnAddressError(),
         ]
@@ -1364,18 +1378,18 @@ class TestIntegralFloatsAreRejected(unittest.TestCase):
     def test_integral_floats_are_wrong_types_not_values(self) -> None:
         for value in (123.0, 1.0, -0.0, 0.0, 4294967295.0):
             with self.subTest(value=value):
-                with self.assertRaisesRegex(TypeError, "^app_agent_id must be an int, got float"):
-                    AppAgentId(value)  # type: ignore[arg-type]
-                with self.assertRaisesRegex(TypeError, "^ta_id must be an int, got float"):
-                    TransactionalId(value)  # type: ignore[arg-type]
+                with self.assertRaisesRegex(TypeError, "^workspace_id must be an int, got float"):
+                    WorkspaceId(value)  # type: ignore[arg-type]
+                with self.assertRaisesRegex(TypeError, "^numbered_subaccount_id must be an int, got float"):
+                    NumberedSubaccountId(value)  # type: ignore[arg-type]
                 with self.assertRaisesRegex(TypeError, "^ss58_format must be an int, got float"):
-                    trevokeyless.encode_app_agent_address(AppAgentId(1), ss58_format=value)  # type: ignore[arg-type]
+                    trevokeyless.encode_workspace_primary_address(WorkspaceId(1), ss58_format=value)  # type: ignore[arg-type]
 
     def test_int_negative_zero_is_plain_zero(self) -> None:
         # Python's int -0 IS 0 — there is no distinct value to reject — so it is accepted,
         # the mirror image of JavaScript accepting 123.0. JSON `-0` therefore diverges by
         # host language: accepted here, rejected in TypeScript.
-        self.assertEqual(AppAgentId(-0), 0)
+        self.assertEqual(WorkspaceId(-0), 0)
 
 
 class TestHugeIntegersAreNotEchoedBack(unittest.TestCase):
@@ -1390,7 +1404,7 @@ class TestHugeIntegersAreNotEchoedBack(unittest.TestCase):
     """
 
     def test_huge_identifier_reports_bit_length_not_digits(self) -> None:
-        for ctor, label in ((AppAgentId, "app_agent_id"), (TransactionalId, "ta_id")):
+        for ctor, label in ((WorkspaceId, "workspace_id"), (NumberedSubaccountId, "numbered_subaccount_id")):
             with self.subTest(label=label):
                 pattern = rf"^{label} must be an integer in \[0, 4294967295\], got a 33220-bit int$"
                 with self.assertRaisesRegex(ValueError, pattern):
@@ -1398,21 +1412,21 @@ class TestHugeIntegersAreNotEchoedBack(unittest.TestCase):
 
     def test_huge_negative_identifier_reports_bit_length(self) -> None:
         with self.assertRaisesRegex(ValueError, r"got a negative 33220-bit int$"):
-            AppAgentId(-(10**10000))
+            WorkspaceId(-(10**10000))
 
     def test_huge_ss58_format_reports_bit_length(self) -> None:
         with self.assertRaisesRegex(
             ValueError, r"^ss58_format must be an integer in \[0, 16383\], got a 33220-bit int$"
         ):
-            trevokeyless.encode_app_agent_address(AppAgentId(1), ss58_format=10**10000)
+            trevokeyless.encode_workspace_primary_address(WorkspaceId(1), ss58_format=10**10000)
 
     def test_the_64_bit_boundary_is_still_echoed_verbatim(self) -> None:
         # Every plausible wrong-width-type mistake (2**40, 2**53 + 1, -(2**32)) stays
         # echoed verbatim; the rendering only switches at 64 bits.
         with self.assertRaisesRegex(ValueError, r"got 18446744073709551615$"):
-            AppAgentId(2**64 - 1)
+            WorkspaceId(2**64 - 1)
         with self.assertRaisesRegex(ValueError, r"got a 65-bit int$"):
-            AppAgentId(2**64)
+            WorkspaceId(2**64)
 
 
 class TestErrorKindTaxonomyIsClosed(unittest.TestCase):
@@ -1451,27 +1465,26 @@ class TestErrorKindTaxonomyIsClosed(unittest.TestCase):
         # Sibling constructors validate their inputs; this one used to leak an
         # AttributeError from the message f-string for non-AccountType arguments.
         error = AccountTypeMismatchError(1, 2)  # type: ignore[arg-type]
-        self.assertIs(error.expected, AccountType.AppAgent)
-        self.assertIs(error.found, AccountType.Transactional)
+        self.assertIs(error.expected, AccountType.Primary)
+        self.assertIs(error.found, AccountType.NumberedSubaccount)
         with self.assertRaises(ValueError):
             AccountTypeMismatchError(7, 2)  # type: ignore[arg-type]
 
 
 class TestIdentifiersRequireAValue(unittest.TestCase):
-    """A forgotten argument must not silently mean AppAgent 0 — the one case that would
-    defeat the purpose of these validating types."""
+    """Require explicit arguments even when Workspace ID 0 and subaccount number 0 are valid."""
 
-    def test_app_agent_id_requires_an_argument(self) -> None:
+    def test_workspace_id_requires_an_argument(self) -> None:
         with self.assertRaises(TypeError):
-            AppAgentId()  # type: ignore[call-arg]
+            WorkspaceId()  # type: ignore[call-arg]
 
-    def test_transactional_id_requires_an_argument(self) -> None:
+    def test_numbered_subaccount_id_requires_an_argument(self) -> None:
         with self.assertRaises(TypeError):
-            TransactionalId()  # type: ignore[call-arg]
+            NumberedSubaccountId()  # type: ignore[call-arg]
 
 
 class TestAccountNameLengthIsBoundedEarly(unittest.TestCase):
-    """A long name must be rejected without a full scan: encode_named_address is the natural
+    """A long name must be rejected without a full scan: encode_named_subaccount_address is the natural
     consumer of caller-supplied names, and it was the only entry point that did not bound its
     input before doing per-character work."""
 
@@ -1481,8 +1494,8 @@ class TestAccountNameLengthIsBoundedEarly(unittest.TestCase):
             # A 5 MB name cannot be wrapped in AccountName() - the length check is what rejects
             # it - so the raw str goes straight to the encoder (the ignore stands in for an
             # untyped caller), which is the entry point whose bounding is under test.
-            encode_named_address(
-                app_agent_id=AppAgentId(1),
+            encode_named_subaccount_address(
+                workspace_id=WorkspaceId(1),
                 account_name="a" * 5_000_000,  # type: ignore[arg-type]
             )
         elapsed = time.perf_counter() - started

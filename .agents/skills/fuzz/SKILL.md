@@ -1,7 +1,9 @@
 ---
 name: fuzz
 description: Run or reproduce the Rust cargo-fuzz targets ss58_decode, accountid_from_str, or classify with the CI-pinned nightly toolchain and committed seed corpora. Use for fuzz runs, smoke tests, or artifact replays; accepts an optional target and reproducer path.
-metadata: {"authority":"non-authoring","review_guard":"required-at-top-level"}
+metadata:
+  authority: non-authoring
+  review_guard: required-at-top-level
 ---
 
 # Fuzzing

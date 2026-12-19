@@ -26,27 +26,27 @@ fn test_blake2_256_known_answers() {
 }
 
 #[test]
-fn test_app_agent_structure() {
-    let account = encode_app_agent_account(AppAgentId::new(123456789));
+fn test_primary_structure() {
+    let account = encode_workspace_primary_account(WorkspaceId::new(123456789));
     let account: [u8; 32] = account.into();
 
     // Decimal 123456789 == little-endian bytes int 21, 205, 91, 7 == little-endian bytes HEX 15 CD 5B 07
     assert_eq!(
         account[0..=3],
         [21, 205, 91, 7],
-        "Bytes [0..=3] must contain AppAgent ID in little-endian format"
+        "Bytes [0..=3] must contain Workspace ID in little-endian format"
     );
     assert_eq!(
-        account[4], APP_AGENT_ACCOUNT_IDENTIFIER,
+        account[4], WORKSPACE_PRIMARY_ACCOUNT_IDENTIFIER,
         "5th byte must be account type"
     );
 
     let checksum_account: [u8; 27] = account[5..].try_into().unwrap();
 
-    let checksum_calculated: [u8; 27] = blake2_256(&[21, 205, 91, 7, APP_AGENT_ACCOUNT_IDENTIFIER])
-        [5..]
-        .try_into()
-        .unwrap();
+    let checksum_calculated: [u8; 27] =
+        blake2_256(&[21, 205, 91, 7, WORKSPACE_PRIMARY_ACCOUNT_IDENTIFIER])[5..]
+            .try_into()
+            .unwrap();
     assert_eq!(
         checksum_account, checksum_calculated,
         "Bytes after open part must contain checksum"
@@ -63,10 +63,10 @@ fn test_app_agent_structure() {
 }
 
 #[test]
-fn test_transactional_structure() {
-    let account = encode_transactional_account(TransactionalAccountIdentifiers::new(
-        AppAgentId::new(123456789),
-        TransactionalId::new(987654321),
+fn test_numbered_subaccount_structure() {
+    let account = encode_numbered_subaccount(NumberedSubaccountIdentifiers::new(
+        WorkspaceId::new(123456789),
+        NumberedSubaccountId::new(987654321),
     ));
     let account: [u8; 32] = account.into();
 
@@ -74,17 +74,17 @@ fn test_transactional_structure() {
     assert_eq!(
         account[0..=3],
         [21, 205, 91, 7],
-        "Bytes [0..=3] must contain AppAgent ID in little-endian format"
+        "Bytes [0..=3] must contain Workspace ID in little-endian format"
     );
     assert_eq!(
-        account[4], TRANSACTIONAL_ACCOUNT_IDENTIFIER,
+        account[4], NUMBERED_SUBACCOUNT_IDENTIFIER,
         "5th byte must be account type"
     );
     // Decimal 987654321 == little-endian bytes int 177, 104, 222, 58 == little-endian bytes HEX B1 68 DE 3A
     assert_eq!(
         account[5..=8],
         [177, 104, 222, 58],
-        "Bytes [5..=8] must contain Transactional account ID in little-endian format"
+        "Bytes [5..=8] must contain numbered subaccount ID in little-endian format"
     );
 
     let checksum_account: [u8; 23] = account[9..].try_into().unwrap();
@@ -94,7 +94,7 @@ fn test_transactional_structure() {
         205,
         91,
         7,
-        TRANSACTIONAL_ACCOUNT_IDENTIFIER,
+        NUMBERED_SUBACCOUNT_IDENTIFIER,
         177,
         104,
         222,
@@ -118,9 +118,9 @@ fn test_transactional_structure() {
 }
 
 #[test]
-fn test_named_structure() {
-    let account = encode_named_account(NamedAccountIdentifiers::new(
-        AppAgentId::new(123456789),
+fn test_named_subaccount_structure() {
+    let account = encode_named_subaccount(NamedSubaccountIdentifiers::new(
+        WorkspaceId::new(123456789),
         AccountName::new(b"test123456").unwrap(),
     ));
     let account: [u8; 32] = account.into();
@@ -129,10 +129,10 @@ fn test_named_structure() {
     assert_eq!(
         account[0..=3],
         [21, 205, 91, 7],
-        "Bytes [0..=3] must contain AppAgent ID in little-endian format"
+        "Bytes [0..=3] must contain Workspace ID in little-endian format"
     );
     assert_eq!(
-        account[4], NAMED_ACCOUNT_IDENTIFIER,
+        account[4], NAMED_SUBACCOUNT_IDENTIFIER,
         "5th byte must be account type"
     );
     assert_eq!(
@@ -153,7 +153,7 @@ fn test_named_structure() {
         205,
         91,
         7,
-        NAMED_ACCOUNT_IDENTIFIER,
+        NAMED_SUBACCOUNT_IDENTIFIER,
         116,
         101,
         115,

@@ -70,31 +70,31 @@ fn prng_matches_the_reference_sequence() {
 }
 
 #[test]
-fn prop_app_agent_roundtrip() {
+fn prop_primary_roundtrip() {
     let mut rng = Rng(0x5EED_0001);
     let ids = (0..1000).map(|_| rng.next_u32()).chain([0, 1, u32::MAX]);
-    for app_agent_id in ids.map(AppAgentId::new) {
-        let account = encode_app_agent_account(app_agent_id);
+    for workspace_id in ids.map(WorkspaceId::new) {
+        let account = encode_workspace_primary_account(workspace_id);
         assert_eq!(
             decode_account_info(&account),
-            BlockchainAccountInfo::AppAgent {
+            BlockchainAccountInfo::Primary {
                 account_id: account,
-                app_agent_id
+                workspace_id
             }
         );
-        assert_eq!(decode_app_agent_account(&account), Ok(app_agent_id));
+        assert_eq!(decode_workspace_primary_account(&account), Ok(workspace_id));
         assert_eq!(
-            decode_transactional_account(&account),
+            decode_numbered_subaccount(&account),
             Err(KeylessDecodeError::WrongAccountType {
-                expected: AccountType::Transactional,
-                found: AccountType::AppAgent
+                expected: AccountType::NumberedSubaccount,
+                found: AccountType::Primary
             })
         );
         assert_eq!(
-            decode_named_account(&account),
+            decode_named_subaccount(&account),
             Err(KeylessDecodeError::WrongAccountType {
-                expected: AccountType::Named,
-                found: AccountType::AppAgent
+                expected: AccountType::NamedSubaccount,
+                found: AccountType::Primary
             })
         );
         assert!(is_keyless_account(&account));
@@ -102,7 +102,7 @@ fn prop_app_agent_roundtrip() {
 }
 
 #[test]
-fn prop_transactional_roundtrip() {
+fn prop_numbered_subaccount_roundtrip() {
     let mut rng = Rng(0x5EED_0002);
     let ids = (0..1000).map(|_| (rng.next_u32(), rng.next_u32())).chain([
         (0, 0),
@@ -110,31 +110,35 @@ fn prop_transactional_roundtrip() {
         (u32::MAX, 0),
         (u32::MAX, u32::MAX),
     ]);
-    for (app_agent_id, ta_id) in ids.map(|(aa, ta)| (AppAgentId::new(aa), TransactionalId::new(ta)))
-    {
-        let identifiers = TransactionalAccountIdentifiers::new(app_agent_id, ta_id);
-        let account = encode_transactional_account(identifiers);
+    for (workspace_id, numbered_subaccount_id) in ids.map(|(workspace, number)| {
+        (
+            WorkspaceId::new(workspace),
+            NumberedSubaccountId::new(number),
+        )
+    }) {
+        let identifiers = NumberedSubaccountIdentifiers::new(workspace_id, numbered_subaccount_id);
+        let account = encode_numbered_subaccount(identifiers);
         assert_eq!(
             decode_account_info(&account),
-            BlockchainAccountInfo::Transactional {
+            BlockchainAccountInfo::NumberedSubaccount {
                 account_id: account,
-                app_agent_id,
-                ta_id
+                workspace_id,
+                numbered_subaccount_id
             }
         );
-        assert_eq!(decode_transactional_account(&account), Ok(identifiers));
+        assert_eq!(decode_numbered_subaccount(&account), Ok(identifiers));
         assert_eq!(
-            decode_app_agent_account(&account),
+            decode_workspace_primary_account(&account),
             Err(KeylessDecodeError::WrongAccountType {
-                expected: AccountType::AppAgent,
-                found: AccountType::Transactional
+                expected: AccountType::Primary,
+                found: AccountType::NumberedSubaccount
             })
         );
         assert_eq!(
-            decode_named_account(&account),
+            decode_named_subaccount(&account),
             Err(KeylessDecodeError::WrongAccountType {
-                expected: AccountType::Named,
-                found: AccountType::Transactional
+                expected: AccountType::NamedSubaccount,
+                found: AccountType::NumberedSubaccount
             })
         );
         assert!(is_keyless_account(&account));
@@ -142,34 +146,34 @@ fn prop_transactional_roundtrip() {
 }
 
 #[test]
-fn prop_named_roundtrip() {
+fn prop_named_subaccount_roundtrip() {
     let mut rng = Rng(0x5EED_0003);
     for _ in 0..1000 {
-        let app_agent_id = AppAgentId::new(rng.next_u32());
+        let workspace_id = WorkspaceId::new(rng.next_u32());
         let name = random_name(&mut rng);
-        let identifiers = NamedAccountIdentifiers::new(app_agent_id, name);
-        let account = encode_named_account(identifiers);
+        let identifiers = NamedSubaccountIdentifiers::new(workspace_id, name);
+        let account = encode_named_subaccount(identifiers);
         assert_eq!(
             decode_account_info(&account),
-            BlockchainAccountInfo::Named {
+            BlockchainAccountInfo::NamedSubaccount {
                 account_id: account,
-                app_agent_id,
+                workspace_id,
                 account_name: name
             }
         );
-        assert_eq!(decode_named_account(&account), Ok(identifiers));
+        assert_eq!(decode_named_subaccount(&account), Ok(identifiers));
         assert_eq!(
-            decode_app_agent_account(&account),
+            decode_workspace_primary_account(&account),
             Err(KeylessDecodeError::WrongAccountType {
-                expected: AccountType::AppAgent,
-                found: AccountType::Named
+                expected: AccountType::Primary,
+                found: AccountType::NamedSubaccount
             })
         );
         assert_eq!(
-            decode_transactional_account(&account),
+            decode_numbered_subaccount(&account),
             Err(KeylessDecodeError::WrongAccountType {
-                expected: AccountType::Transactional,
-                found: AccountType::Named
+                expected: AccountType::NumberedSubaccount,
+                found: AccountType::NamedSubaccount
             })
         );
         assert!(is_keyless_account(&account));
@@ -204,13 +208,13 @@ fn prop_single_byte_corruption_demotes_to_regular() {
     // recomputed checksum no longer matches the stored bytes.
     let mut rng = Rng(0x5EED_0005);
     let accounts = [
-        encode_app_agent_account(AppAgentId::new(rng.next_u32())),
-        encode_transactional_account(TransactionalAccountIdentifiers::new(
-            AppAgentId::new(rng.next_u32()),
-            TransactionalId::new(rng.next_u32()),
+        encode_workspace_primary_account(WorkspaceId::new(rng.next_u32())),
+        encode_numbered_subaccount(NumberedSubaccountIdentifiers::new(
+            WorkspaceId::new(rng.next_u32()),
+            NumberedSubaccountId::new(rng.next_u32()),
         )),
-        encode_named_account(NamedAccountIdentifiers::new(
-            AppAgentId::new(rng.next_u32()),
+        encode_named_subaccount(NamedSubaccountIdentifiers::new(
+            WorkspaceId::new(rng.next_u32()),
             random_name(&mut rng),
         )),
     ];

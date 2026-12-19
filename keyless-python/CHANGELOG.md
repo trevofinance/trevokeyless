@@ -4,6 +4,28 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 package follows [semantic versioning](https://semver.org). The byte encoding itself is
 frozen and never changes at any version.
 
+## [3.0.0] — 2026-12-19
+
+### Breaking changes
+
+The three keyless account types now use the Workspace vocabulary. This major release
+removes the previous API names. Encoded account bytes and SS58 address strings are
+identical to 2.0.0.
+
+| 2.x | 3.x |
+| --- | --- |
+| `AppAgentId`, `TransactionalId` | `WorkspaceId`, `NumberedSubaccountId` |
+| `AppAgent`, `Transactional`, `Named` | `Primary`, `NumberedSubaccount`, `NamedSubaccount` |
+| `app_agent_id`, `ta_id` | `workspace_id`, `numbered_subaccount_id` |
+| `is_app_agent_id`, `is_transactional_id` | `is_workspace_id`, `is_numbered_subaccount_id` |
+| `AppAgentAccountInfo`, `TransactionalAccountInfo`, `NamedAccountInfo` | `WorkspacePrimaryAccountInfo`, `NumberedSubaccountInfo`, `NamedSubaccountInfo` |
+| `DecodedTransactionalAddress`, `DecodedNamedAddress` | `DecodedNumberedSubaccountAddress`, `DecodedNamedSubaccountAddress` |
+| `encode_app_agent_address`, `encode_transactional_address`, `encode_named_address` | `encode_workspace_primary_address`, `encode_numbered_subaccount_address`, `encode_named_subaccount_address` (also for `decode_` and the `_account_id` forms) |
+
+The discriminant constants now use `WORKSPACE_PRIMARY_ACCOUNT_IDENTIFIER`,
+`NUMBERED_SUBACCOUNT_IDENTIFIER`, and `NAMED_SUBACCOUNT_IDENTIFIER`. Match
+`AccountTypeMismatchError` on the updated enum values in `expected` and `found`.
+
 ## [2.0.0] — 2026-07-21
 
 Everything below is the delta against 1.0.0, the previous — and only other — release of

@@ -45,5 +45,8 @@ Published artifacts do not contain the repository-root fixture.
 Inside the repository, set neither variable; a missing fixture is a failure. TypeScript
 always runs from the checkout and reads the fixture unconditionally.
 
+The Workspace encoding groups are `primary`, `numbered_subaccount`, and
+`named_subaccount`. The `named_subaccount_invalid_encode` group pins name validation.
+
 The complete group inventory, field definitions, language entrypoints, and host-boundary
 limitations are in [conformance-schema.md](conformance-schema.md).

@@ -1,13 +1,13 @@
 [project]
 name = "trevokeyless"
-version = "2.0.0"
+version = "3.0.0"
 requires-python = ">=3.10"
 
 license = "Apache-2.0"
 authors = [
   { name="Trevo Ltd", email="support@trevo.finance" },
 ]
-description = "Encoding, decoding, and classification of Trevo keyless addresses: application agent, transactional, and named."
+description = "Encoding, decoding, and classification of Trevo keyless addresses: Workspace primary accounts, numbered subaccounts, and named subaccounts."
 readme = "README.md"
 keywords = ["trevo", "blockchain", "substrate", "ss58", "keyless", "address"]
 classifiers = [
@@ -36,8 +36,8 @@ dependencies = []
 
 [project.urls]
 Homepage = "https://trevo.finance"
-Repository = "https://github.com/trevo-finance/trevokeyless.git"
-Issues = "https://github.com/trevo-finance/trevokeyless/issues"
+Repository = "https://github.com/trevofinance/trevokeyless.git"
+Issues = "https://github.com/trevofinance/trevokeyless/issues"
 
 
 [build-system]

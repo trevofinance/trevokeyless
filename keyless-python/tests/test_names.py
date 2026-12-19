@@ -9,8 +9,8 @@ class TestKeylessAddresses(unittest.TestCase):
         for name in valid_names:
             with self.subTest(name=name):
                 try:
-                    trevokeyless.encode_named_address(
-                        app_agent_id=trevokeyless.AppAgentId(123),
+                    trevokeyless.encode_named_subaccount_address(
+                        workspace_id=trevokeyless.WorkspaceId(123),
                         account_name=trevokeyless.AccountName(name),
                         ss58_format=42,
                     )
@@ -35,8 +35,8 @@ class TestKeylessAddresses(unittest.TestCase):
         for name, expected_kind in invalid_names.items():
             with self.subTest(name=name):
                 with self.assertRaises(trevokeyless.AccountNameError) as ctx:
-                    trevokeyless.encode_named_address(
-                        app_agent_id=trevokeyless.AppAgentId(123),
+                    trevokeyless.encode_named_subaccount_address(
+                        workspace_id=trevokeyless.WorkspaceId(123),
                         account_name=name,  # type: ignore[arg-type]
                         ss58_format=42,
                     )
@@ -45,7 +45,7 @@ class TestKeylessAddresses(unittest.TestCase):
 
 
 class TestAccountNameType(unittest.TestCase):
-    """The validating AccountName type — the counterpart of AppAgentId, of the Rust
+    """The validating AccountName type — the counterpart of WorkspaceId, of the Rust
     AccountName newtype, and of the TypeScript accountName() factory. A bad name must fail
     where it is written, not later inside an encoder."""
 
@@ -86,17 +86,17 @@ class TestAccountNameType(unittest.TestCase):
         self.assertEqual(ctx_charset.exception.kind, "InvalidCharacter")
 
     def test_a_decoded_name_is_an_account_name(self) -> None:
-        address = trevokeyless.encode_named_address(
-            app_agent_id=trevokeyless.AppAgentId(7),
+        address = trevokeyless.encode_named_subaccount_address(
+            workspace_id=trevokeyless.WorkspaceId(7),
             account_name=trevokeyless.AccountName("Treasury-1"),
         )
-        decoded = trevokeyless.decode_named_address(address)
+        decoded = trevokeyless.decode_named_subaccount_address(address)
         self.assertIsInstance(decoded.account_name, trevokeyless.AccountName)
 
 
 class TestNonThrowingGuards(unittest.TestCase):
-    """The is_* guards, mirroring the TypeScript isAccountName / isAppAgentId /
-    isTransactionalId type guards case for case: True exactly for the values the
+    """The is_* guards, mirroring the TypeScript isAccountName / isWorkspaceId /
+    isNumberedSubaccountId type guards case for case: True exactly for the values the
     validating constructors accept, False (never an exception) for everything else."""
 
     def test_is_account_name_matches_exactly_what_the_constructor_accepts(self) -> None:
@@ -119,8 +119,8 @@ class TestNonThrowingGuards(unittest.TestCase):
             with self.subTest(value=invalid):
                 self.assertFalse(trevokeyless.is_account_name(invalid))
 
-    def test_is_app_agent_id_and_is_transactional_id_match_a_valid_u32(self) -> None:
-        for guard in (trevokeyless.is_app_agent_id, trevokeyless.is_transactional_id):
+    def test_is_workspace_id_and_is_numbered_subaccount_id_match_a_valid_u32(self) -> None:
+        for guard in (trevokeyless.is_workspace_id, trevokeyless.is_numbered_subaccount_id):
             with self.subTest(guard=guard.__name__):
                 self.assertTrue(guard(0))
                 self.assertTrue(guard(123))

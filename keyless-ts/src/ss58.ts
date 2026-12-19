@@ -92,7 +92,7 @@ const SS58_ERROR_KINDS: readonly Ss58ErrorKind[] = [
  * so without it two different majors coexisting in one dependency tree — which are precisely the
  * two that are *not* interchangeable — would cross-brand each other's errors.
  */
-const BRAND_NAMESPACE = "@trevofinance/trevokeyless@2";
+const BRAND_NAMESPACE = "@trevofinance/trevokeyless@3";
 
 /**
  * True for real `Error` objects from any realm.
@@ -192,7 +192,7 @@ class Ss58Error extends Error {
     // Assigned only when they carry a value. An unconditional assignment would make
     // `"expected" in error` true — with the value `undefined` — for every Ss58Error, and
     // that structural check is the natural JS idiom (it is the one this package uses for
-    // BlockchainAccountInfo: `"appAgentId" in info`).
+    // BlockchainAccountInfo: `"workspaceId" in info`).
     if (expected !== undefined) {
       this.expected = expected;
     }

@@ -21,21 +21,21 @@ from trevokeyless import (  # noqa: E402
     AccountNameError,
     AccountType,
     AccountTypeMismatchError,
-    AppAgentId,
+    NumberedSubaccountId,
     ParseAccountIdError,
     Ss58Error,
     Ss58FormatMismatchError,
-    TransactionalId,
+    WorkspaceId,
     decode_account_id,
     decode_address,
     decode_address_with_format,
-    decode_app_agent_account_id,
-    decode_named_account_id,
-    decode_transactional_account_id,
+    decode_named_subaccount_account_id,
+    decode_numbered_subaccount_account_id,
+    decode_workspace_primary_account_id,
     encode_address,
-    encode_app_agent_account_id,
-    encode_named_account_id,
-    encode_transactional_account_id,
+    encode_named_subaccount_account_id,
+    encode_numbered_subaccount_account_id,
+    encode_workspace_primary_account_id,
 )
 from trevokeyless._ss58 import _b58decode, _b58encode  # noqa: E402
 
@@ -46,7 +46,7 @@ ORACLE = "Rust"
 VALID_NAME_CHARS = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-#"
 FORMAT_BOUNDARIES = [0, 42, 63, 64, 5335, 16383]
 U32_BOUNDARIES = [0, 1, 2**32 - 1]
-TRANSACTIONAL_BOUNDARY_CASES = 12
+NUMBERED_SUBACCOUNT_BOUNDARY_CASES = 12
 
 
 # The hostile sections scale with --cases, so a larger budget deepens the hostile
@@ -124,8 +124,8 @@ def build_cases(seed: int, count: int) -> list[JsonObject]:
     rng = random.Random(seed)  # noqa: S311 - reproducibility, not cryptography
     cases: list[JsonObject] = []
     for index in range(count):
-        kind = ("app_agent", "transactional", "named")[index % 3]
-        app_agent_id = U32_BOUNDARIES[index] if index < len(U32_BOUNDARIES) else rng.getrandbits(32)
+        kind = ("primary", "numbered_subaccount", "named_subaccount")[index % 3]
+        workspace_id = U32_BOUNDARIES[index] if index < len(U32_BOUNDARIES) else rng.getrandbits(32)
         if index < len(FORMAT_BOUNDARIES):
             ss58_format = FORMAT_BOUNDARIES[index]
         else:
@@ -135,11 +135,13 @@ def build_cases(seed: int, count: int) -> list[JsonObject]:
         case: JsonObject = {
             "kind": kind,
             "format": ss58_format,
-            "app_agent_id": app_agent_id,
+            "workspace_id": workspace_id,
         }
-        if kind == "transactional":
-            case["ta_id"] = rng.choice(U32_BOUNDARIES) if index < TRANSACTIONAL_BOUNDARY_CASES else rng.getrandbits(32)
-        elif kind == "named":
+        if kind == "numbered_subaccount":
+            case["numbered_subaccount_id"] = (
+                rng.choice(U32_BOUNDARIES) if index < NUMBERED_SUBACCOUNT_BOUNDARY_CASES else rng.getrandbits(32)
+            )
+        elif kind == "named_subaccount":
             case["account_name"] = "".join(rng.choice(VALID_NAME_CHARS) for _ in range(10))
         cases.append(case)
     return cases
@@ -148,17 +150,17 @@ def build_cases(seed: int, count: int) -> list[JsonObject]:
 def python_encode_results(cases: list[JsonObject]) -> list[JsonObject]:
     results = []
     for case in cases:
-        aa_id = AppAgentId(case["app_agent_id"])
-        if case["kind"] == "app_agent":
-            account_id = encode_app_agent_account_id(aa_id)
-        elif case["kind"] == "transactional":
-            account_id = encode_transactional_account_id(
-                app_agent_id=aa_id,
-                ta_id=TransactionalId(case["ta_id"]),
+        workspace_id = WorkspaceId(case["workspace_id"])
+        if case["kind"] == "primary":
+            account_id = encode_workspace_primary_account_id(workspace_id)
+        elif case["kind"] == "numbered_subaccount":
+            account_id = encode_numbered_subaccount_account_id(
+                workspace_id=workspace_id,
+                numbered_subaccount_id=NumberedSubaccountId(case["numbered_subaccount_id"]),
             )
         else:
-            account_id = encode_named_account_id(
-                app_agent_id=aa_id,
+            account_id = encode_named_subaccount_account_id(
+                workspace_id=workspace_id,
                 account_name=case["account_name"],
             )
         info = decode_account_id(account_id)
@@ -168,8 +170,8 @@ def python_encode_results(cases: list[JsonObject]) -> list[JsonObject]:
                 "account_id": account_id,
                 "address": encode_address(account_id, ss58_format=case["format"]),
                 "account_type": AccountType(info.account_type).name,
-                "app_agent_id": getattr(info, "app_agent_id", None),
-                "ta_id": getattr(info, "ta_id", None),
+                "workspace_id": getattr(info, "workspace_id", None),
+                "numbered_subaccount_id": getattr(info, "numbered_subaccount_id", None),
                 "account_name": getattr(info, "account_name", None),
             }
         )
@@ -319,8 +321,8 @@ def normalized_info(info: Any, ss58_format: int) -> JsonObject:  # noqa: ANN401 
         "format": ss58_format,
         "account_id": info.account_id,
         "account_type": AccountType(info.account_type).name,
-        "app_agent_id": getattr(info, "app_agent_id", None),
-        "ta_id": getattr(info, "ta_id", None),
+        "workspace_id": getattr(info, "workspace_id", None),
+        "numbered_subaccount_id": getattr(info, "numbered_subaccount_id", None),
         "account_name": getattr(info, "account_name", None),
     }
 
@@ -383,7 +385,7 @@ def build_surrogate_cases() -> tuple[list[JsonObject], list[JsonObject]]:
         {"label": "lone-high-alone", "name": high},
     ]
     for index, case in enumerate(name_cases):
-        case["app_agent_id"] = 1000 + index
+        case["workspace_id"] = 1000 + index
 
     decode_cases: list[JsonObject] = [
         # 3 bytes, within the length bound, out of the alphabet: InvalidBase58.
@@ -405,7 +407,7 @@ def build_name_cases(seed: int, fuzz_cases: int) -> list[JsonObject]:
     ones where the byte count and the code-point count disagree: a name of 10 code points
     and 11 bytes is an InvalidLength, a name of 9 code points and 10 bytes reaches the
     charset check and is an InvalidCharacter. The kind is a cross-language contract
-    (`named_invalid_encode` pins it per name), so it is compared, not just the rejection.
+    (`named_subaccount_invalid_encode` pins it per name), so it is compared, not just the rejection.
 
     JSON cannot carry a lone surrogate, so those stay pinned by each language's own suite.
     """
@@ -435,7 +437,7 @@ def build_name_cases(seed: int, fuzz_cases: int) -> list[JsonObject]:
         name = "".join(rng.choice(NAME_FUZZ_CHARS) for _ in range(length))
         cases.append({"label": f"fuzz-{index}", "name": name})
     for case in cases:
-        case["app_agent_id"] = rng.getrandbits(32)
+        case["workspace_id"] = rng.getrandbits(32)
     return cases
 
 
@@ -443,8 +445,8 @@ def python_name_results(cases: list[JsonObject]) -> list[JsonObject]:
     results = []
     for case in cases:
         try:
-            account_id = encode_named_account_id(
-                app_agent_id=AppAgentId(case["app_agent_id"]),
+            account_id = encode_named_subaccount_account_id(
+                workspace_id=WorkspaceId(case["workspace_id"]),
                 account_name=AccountName(case["name"]),
             )
             result: JsonObject = {"status": "ok", "account_id": account_id}
@@ -491,7 +493,7 @@ def build_classify_cases(seed: int, encode_results: list[JsonObject], fuzz_cases
 
     Covers what no other differential case does: arbitrary bytes (which must classify as
     Regular without panicking), keyless accounts whose checksum has been corrupted (which
-    must *demote* to Regular), Named accounts carrying out-of-charset name bytes under a
+    must *demote* to Regular), NamedSubaccount accounts carrying out-of-charset name bytes under a
     valid checksum (Regular again — anyone can craft one, no key is needed), and the typed
     decoders' (expected, found) mismatch pair, which docs/cross-language-contracts.md calls an explicit
     cross-language contract and which nothing else here exercises.
@@ -515,15 +517,17 @@ def build_classify_cases(seed: int, encode_results: list[JsonObject], fuzz_cases
         random_raw[position] ^= 1 << rng.randrange(8)
         cases.append({"label": f"corrupted-{index}-byte-{position}", "hex": "0x" + random_raw.hex()})
 
-    # A Named layout with a valid checksum over out-of-charset name bytes. No private key is
+    # A NamedSubaccount layout with a valid checksum over out-of-charset name bytes. No private key is
     # needed to build one, so every implementation must classify it as Regular rather than
     # trusting the checksum and returning a name it cannot represent.
     for index in range(4):
         open_part = bytearray(rng.getrandbits(32).to_bytes(4, "little"))
-        open_part.append(3)  # NAMED_ACCOUNT_IDENTIFIER
+        open_part.append(3)  # NAMED_SUBACCOUNT_IDENTIFIER
         open_part += bytes(rng.randrange(0x80, 0x100) for _ in range(10))
         digest = hashlib.blake2b(bytes(open_part), digest_size=32).digest()
-        cases.append({"label": f"named-out-of-charset-{index}", "hex": "0x" + (bytes(open_part) + digest[15:]).hex()})
+        cases.append(
+            {"label": f"named-subaccount-out-of-charset-{index}", "hex": "0x" + (bytes(open_part) + digest[15:]).hex()}
+        )
 
     for index in range(fuzz_cases):
         raw = bytearray(rng.getrandbits(8) for _ in range(32))
@@ -556,14 +560,14 @@ def python_classify_results(cases: list[JsonObject]) -> list[JsonObject]:
                 "info": {
                     "account_id": info.account_id,
                     "account_type": AccountType(info.account_type).name,
-                    "app_agent_id": getattr(info, "app_agent_id", None),
-                    "ta_id": getattr(info, "ta_id", None),
+                    "workspace_id": getattr(info, "workspace_id", None),
+                    "numbered_subaccount_id": getattr(info, "numbered_subaccount_id", None),
                     "account_name": getattr(info, "account_name", None),
                 },
                 "typed": {
-                    "app_agent": _typed_result(decode_app_agent_account_id, case["hex"]),
-                    "transactional": _typed_result(decode_transactional_account_id, case["hex"]),
-                    "named": _typed_result(decode_named_account_id, case["hex"]),
+                    "primary": _typed_result(decode_workspace_primary_account_id, case["hex"]),
+                    "numbered_subaccount": _typed_result(decode_numbered_subaccount_account_id, case["hex"]),
+                    "named_subaccount": _typed_result(decode_named_subaccount_account_id, case["hex"]),
                 },
             }
         )

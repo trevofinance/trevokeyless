@@ -1,7 +1,7 @@
 # Trevo Keyless Address Encoding and Decoding Library
 
 Rust, Python, and TypeScript libraries for encoding, decoding, and classifying Trevo
-AppAgent root, transactional, and named keyless accounts.
+Workspace primary accounts, numbered subaccounts, and named subaccounts.
 
 The Rust crate is the source of truth. Its generated
 [`conformance/vectors.json`](conformance/vectors.json) fixture is verified by all three

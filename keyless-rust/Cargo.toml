@@ -1,12 +1,12 @@
 [package]
 name = "trevokeyless"
-version = "2.0.0"
+version = "3.0.0"
 edition = "2021"
 rust-version = "1.85.0"
 license = "Apache-2.0"
-description = "Encoding, decoding, and classification of Trevo keyless accounts: application agent, transactional, and named."
+description = "Encoding, decoding, and classification of Trevo keyless accounts: Workspace primary accounts, numbered subaccounts, and named subaccounts."
 homepage = "https://trevo.finance"
-repository = "https://github.com/trevo-finance/trevokeyless/"
+repository = "https://github.com/trevofinance/trevokeyless/"
 readme = "README.md"
 keywords = ["trevo", "blockchain", "substrate", "no-std", "scale"]
 categories = ["encoding", "wasm"]
@@ -78,7 +78,7 @@ serde = { version = "1.0", default-features = false, features = ["alloc", "deriv
 
 [dev-dependencies]
 array-bytes = { version = "9.3.0", default-features = true }
-serde_json = { version = "1.0", default-features = true }
+serde_json = { version = "1.0.157", default-features = true }
 serde_test = "1.0.177"
 
 # Generates the cross-language conformance fixture `conformance/vectors.json` consumed by

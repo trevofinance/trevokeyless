@@ -16,20 +16,20 @@
 
 use trevokeyless::*;
 
-fn app_agent_account(app_agent_id: u32) -> AccountId32 {
-    encode_app_agent_account(AppAgentId::new(app_agent_id))
+fn workspace_primary_account(workspace_id: u32) -> AccountId32 {
+    encode_workspace_primary_account(WorkspaceId::new(workspace_id))
 }
 
-fn transactional_account(app_agent_id: u32, ta_id: u32) -> AccountId32 {
-    encode_transactional_account(TransactionalAccountIdentifiers::new(
-        AppAgentId::new(app_agent_id),
-        TransactionalId::new(ta_id),
+fn numbered_subaccount_account(workspace_id: u32, numbered_subaccount_id: u32) -> AccountId32 {
+    encode_numbered_subaccount(NumberedSubaccountIdentifiers::new(
+        WorkspaceId::new(workspace_id),
+        NumberedSubaccountId::new(numbered_subaccount_id),
     ))
 }
 
-fn named_account(app_agent_id: u32, account_name: AccountName) -> AccountId32 {
-    encode_named_account(NamedAccountIdentifiers::new(
-        AppAgentId::new(app_agent_id),
+fn named_subaccount_account(workspace_id: u32, account_name: AccountName) -> AccountId32 {
+    encode_named_subaccount(NamedSubaccountIdentifiers::new(
+        WorkspaceId::new(workspace_id),
         account_name,
     ))
 }
@@ -147,18 +147,7 @@ fn is_valid_hex_account_id(s: &str) -> bool {
 /// this crate's own output — pinning it is what stops the Python and TypeScript wordings from
 /// drifting apart while each claims to match the other.
 fn address_mismatch_message(expected: AccountType, found: AccountType) -> String {
-    fn article(account_type: AccountType) -> &'static str {
-        if account_type == AccountType::AppAgent {
-            "an"
-        } else {
-            "a"
-        }
-    }
-    format!(
-        "Provided address is not {} {expected} address but is {} {found} address",
-        article(expected),
-        article(found)
-    )
+    format!("Provided address is not a {expected} address but is a {found} address")
 }
 
 fn ss58_error_kind(error: &Ss58Error) -> &'static str {
@@ -185,9 +174,9 @@ fn account_name_error_kind(error: &AccountNameError) -> &'static str {
 /// `decode_as` (which must not be the account's own type, so a mismatch is guaranteed).
 fn typed_decode_error(account: &AccountId32, decode_as: AccountType) -> KeylessDecodeError {
     let error = match decode_as {
-        AccountType::AppAgent => decode_app_agent_account(account).err(),
-        AccountType::Transactional => decode_transactional_account(account).err(),
-        AccountType::Named => decode_named_account(account).err(),
+        AccountType::Primary => decode_workspace_primary_account(account).err(),
+        AccountType::NumberedSubaccount => decode_numbered_subaccount(account).err(),
+        AccountType::NamedSubaccount => decode_named_subaccount(account).err(),
         AccountType::Regular => unreachable!("there is no Regular decoder"),
     };
     error.expect("a typed decoder on a different type must error")
@@ -198,20 +187,22 @@ fn typed_decode_error(account: &AccountId32, decode_as: AccountType) -> KeylessD
 fn classification_json(account: &AccountId32) -> String {
     match decode_account_info(account) {
         BlockchainAccountInfo::Regular { .. } => r#"{"type":"Regular"}"#.to_string(),
-        BlockchainAccountInfo::AppAgent { app_agent_id, .. } => {
-            format!(r#"{{"type":"AppAgent","app_agent_id":{app_agent_id}}}"#)
+        BlockchainAccountInfo::Primary { workspace_id, .. } => {
+            format!(r#"{{"type":"Primary","workspace_id":{workspace_id}}}"#)
         }
-        BlockchainAccountInfo::Transactional {
-            app_agent_id,
-            ta_id,
+        BlockchainAccountInfo::NumberedSubaccount {
+            workspace_id,
+            numbered_subaccount_id,
             ..
-        } => format!(r#"{{"type":"Transactional","app_agent_id":{app_agent_id},"ta_id":{ta_id}}}"#),
-        BlockchainAccountInfo::Named {
-            app_agent_id,
+        } => format!(
+            r#"{{"type":"NumberedSubaccount","workspace_id":{workspace_id},"numbered_subaccount_id":{numbered_subaccount_id}}}"#
+        ),
+        BlockchainAccountInfo::NamedSubaccount {
+            workspace_id,
             account_name,
             ..
         } => format!(
-            r#"{{"type":"Named","app_agent_id":{app_agent_id},"name":{}}}"#,
+            r#"{{"type":"NamedSubaccount","workspace_id":{workspace_id},"name":{}}}"#,
             js(account_name.as_str())
         ),
     }
@@ -227,38 +218,36 @@ fn print_group(name: &str, items: &[String], last: bool) {
 }
 
 fn main() {
-    // 1. AppAgent encoding vectors: random ids plus the u32 boundaries.
+    // 1. Primary encoding vectors: random ids plus the u32 boundaries.
     let mut rng = Rng(0xC0DE_0001);
-    let mut app_agent: Vec<String> = Vec::new();
-    for id in (0..60).map(|_| rng.next_u32()).chain([0, 1, u32::MAX]) {
-        let account = app_agent_account(id);
-        app_agent.push(format!(
-            r#"{{"id":{id},"hex":{},"ss58":{}}}"#,
+    let mut primary: Vec<String> = Vec::new();
+    for workspace_id in (0..60).map(|_| rng.next_u32()).chain([0, 1, u32::MAX]) {
+        let account = workspace_primary_account(workspace_id);
+        primary.push(format!(
+            r#"{{"workspace_id":{workspace_id},"hex":{},"ss58":{}}}"#,
             js(&hex(&account)),
             js(&account.to_ss58check())
         ));
     }
 
-    // 2. Transactional encoding vectors: random id pairs plus the boundary combinations.
+    // 2. NumberedSubaccount encoding vectors: random id pairs plus the boundary combinations.
     let mut rng = Rng(0xC0DE_0002);
-    let mut transactional: Vec<String> = Vec::new();
-    for (aa, ta) in (0..60).map(|_| (rng.next_u32(), rng.next_u32())).chain([
-        (0, 0),
-        (0, u32::MAX),
-        (u32::MAX, 0),
-        (u32::MAX, u32::MAX),
-    ]) {
-        let account = transactional_account(aa, ta);
-        transactional.push(format!(
-            r#"{{"aa":{aa},"ta":{ta},"hex":{},"ss58":{}}}"#,
+    let mut numbered_subaccount: Vec<String> = Vec::new();
+    for (workspace_id, numbered_subaccount_id) in (0..60)
+        .map(|_| (rng.next_u32(), rng.next_u32()))
+        .chain([(0, 0), (0, u32::MAX), (u32::MAX, 0), (u32::MAX, u32::MAX)])
+    {
+        let account = numbered_subaccount_account(workspace_id, numbered_subaccount_id);
+        numbered_subaccount.push(format!(
+            r#"{{"workspace_id":{workspace_id},"numbered_subaccount_id":{numbered_subaccount_id},"hex":{},"ss58":{}}}"#,
             js(&hex(&account)),
             js(&account.to_ss58check())
         ));
     }
 
-    // 3. Named encoding vectors: random names plus charset boundary names.
+    // 3. NamedSubaccount encoding vectors: random names plus charset boundary names.
     let mut rng = Rng(0xC0DE_0003);
-    let mut named: Vec<String> = Vec::new();
+    let mut named_subaccount: Vec<String> = Vec::new();
     let boundary_names = [
         "0000000000",
         "##########",
@@ -267,24 +256,24 @@ fn main() {
         "aA0-#zZ9-#",
         "9zZ#-aA0--",
     ];
-    let named_cases: Vec<(u32, AccountName)> = (0..60)
+    let named_subaccount_cases: Vec<(u32, AccountName)> = (0..60)
         .map(|_| (rng.next_u32(), random_name(&mut rng)))
         .chain(
             boundary_names
                 .iter()
                 .map(|name| (u32::MAX, AccountName::try_from(*name).unwrap())),
         )
-        // The AppAgent-id boundary on the Named layout: the boundary names above are all
-        // paired with u32::MAX, and 60 random draws essentially never produce 0.
+        // Cover both Workspace ID boundaries for named subaccounts. The boundary names
+        // above all use u32::MAX. Pair a separate name with Workspace ID 0.
         .chain(std::iter::once((
             0,
             AccountName::try_from("aa-zero#00").unwrap(),
         )))
         .collect();
-    for (aa, name) in named_cases {
-        let account = named_account(aa, name);
-        named.push(format!(
-            r#"{{"aa":{aa},"name":{},"hex":{},"ss58":{}}}"#,
+    for (workspace_id, name) in named_subaccount_cases {
+        let account = named_subaccount_account(workspace_id, name);
+        named_subaccount.push(format!(
+            r#"{{"workspace_id":{workspace_id},"name":{},"hex":{},"ss58":{}}}"#,
             js(name.as_str()),
             js(&hex(&account)),
             js(&account.to_ss58check())
@@ -313,9 +302,9 @@ fn main() {
     // to Regular: either the open part or the stored checksum no longer matches).
     let mut rng = Rng(0xC0DE_0005);
     let accounts = [
-        app_agent_account(rng.next_u32()),
-        transactional_account(rng.next_u32(), rng.next_u32()),
-        named_account(rng.next_u32(), random_name(&mut rng)),
+        workspace_primary_account(rng.next_u32()),
+        numbered_subaccount_account(rng.next_u32(), rng.next_u32()),
+        named_subaccount_account(rng.next_u32(), random_name(&mut rng)),
     ];
     for account in accounts {
         let original: [u8; 32] = account.into();
@@ -334,7 +323,7 @@ fn main() {
     // 4c. Accounts carrying a *valid* checksum over name bytes at the charset boundaries
     // (the bytes adjacent to the allowed ranges, whitespace, high bytes, and a few valid
     // characters as controls). Anyone can construct these without a private key; decoders
-    // must agree byte-for-byte on which of them classify as Named.
+    // must agree byte-for-byte on which of them classify as NamedSubaccount.
     let boundary_bytes: &[u8] = &[
         0x00, 0x09, 0x0A, 0x20, b'!', b'"', b'$', b'%', b'/', b':', b'@', b'[', b'`', b'{', 0x7F,
         0x80, 0xC3, 0xFF, b'_', b'.', b'~', b'*', b'a', b'Z', b'0', b'-', b'#',
@@ -346,7 +335,7 @@ fn main() {
             name_bytes[position] = boundary_byte;
             let mut open_part = [0u8; 15];
             open_part[0..4].copy_from_slice(&rng.next_u32().to_le_bytes());
-            open_part[4] = NAMED_ACCOUNT_IDENTIFIER;
+            open_part[4] = NAMED_SUBACCOUNT_IDENTIFIER;
             open_part[5..15].copy_from_slice(&name_bytes);
             let hash = blake2b_simd::Params::new().hash_length(32).hash(&open_part);
             let mut account_bytes = [0u8; 32];
@@ -369,17 +358,17 @@ fn main() {
     // different *valid* discriminant.)
     let mut rng = Rng(0xC0DE_0008);
     let accounts = [
-        app_agent_account(rng.next_u32()),
-        transactional_account(rng.next_u32(), rng.next_u32()),
-        named_account(rng.next_u32(), random_name(&mut rng)),
+        workspace_primary_account(rng.next_u32()),
+        numbered_subaccount_account(rng.next_u32(), rng.next_u32()),
+        named_subaccount_account(rng.next_u32(), random_name(&mut rng)),
     ];
     for account in accounts {
         let original: [u8; 32] = account.into();
         for discriminant in [
             0u8,
-            APP_AGENT_ACCOUNT_IDENTIFIER,
-            TRANSACTIONAL_ACCOUNT_IDENTIFIER,
-            NAMED_ACCOUNT_IDENTIFIER,
+            WORKSPACE_PRIMARY_ACCOUNT_IDENTIFIER,
+            NUMBERED_SUBACCOUNT_IDENTIFIER,
+            NAMED_SUBACCOUNT_IDENTIFIER,
         ] {
             if discriminant == original[4] {
                 continue;
@@ -398,13 +387,13 @@ fn main() {
     // 4e. Valid accounts of each keyless type straight into the classify group, so the
     // classification path is pinned on positives independently of the encoding groups
     // (a port whose raw-account-id classify path diverged from its address-decode path
-    // would otherwise see AppAgent/Transactional positives only via `hex_valid`).
+    // would otherwise see Primary/NumberedSubaccount positives only via `hex_valid`).
     let mut rng = Rng(0xC0DE_000B);
     for _ in 0..5 {
         let accounts = [
-            app_agent_account(rng.next_u32()),
-            transactional_account(rng.next_u32(), rng.next_u32()),
-            named_account(rng.next_u32(), random_name(&mut rng)),
+            workspace_primary_account(rng.next_u32()),
+            numbered_subaccount_account(rng.next_u32(), rng.next_u32()),
+            named_subaccount_account(rng.next_u32(), random_name(&mut rng)),
         ];
         for account in accounts {
             classify.push(format!(
@@ -503,7 +492,7 @@ fn main() {
     // crate. `error_kind` pins the failure classification: the Rust `Ss58Error` variant
     // name, mirrored by the `Ss58Error.kind` of the TypeScript and Python
     // implementations — so the error taxonomy cannot drift apart unnoticed either.
-    let account_id = app_agent_account(123);
+    let account_id = workspace_primary_account(123);
     let canonical_address = account_id.to_ss58check();
     let account: [u8; 32] = account_id.into();
     let trevo_prefix = format_prefix(SS58_FORMAT_TREVO_ASSET_HUB);
@@ -861,7 +850,7 @@ fn main() {
     // entries also exercise the JSON escaping of the generator and the parsers of the
     // consuming suites. `error_kind` is not hand-written: it is read back from this
     // crate's own validation below.
-    let named_invalid_encode: Vec<(&str, &str)> = vec![
+    let named_subaccount_invalid_encode: Vec<(&str, &str)> = vec![
         ("", "empty string"),
         ("short", "5 characters"),
         ("abcdefghi", "9 characters"),
@@ -897,7 +886,7 @@ fn main() {
             "10 UTF-8 bytes (5 code points): the length is right, 'α' is out of charset",
         ),
     ];
-    let named_invalid_encode: Vec<String> = named_invalid_encode
+    let named_subaccount_invalid_encode: Vec<String> = named_subaccount_invalid_encode
         .into_iter()
         .map(|(name, reason)| {
             // The generator must never emit a name this crate itself accepts, and the
@@ -977,9 +966,9 @@ fn main() {
         "self check: the hex_valid Regular vector must classify as Regular"
     );
     for account in [
-        app_agent_account(123),
-        transactional_account(123, 456),
-        named_account(123, AccountName::try_from("example123").unwrap()),
+        workspace_primary_account(123),
+        numbered_subaccount_account(123, 456),
+        named_subaccount_account(123, AccountName::try_from("example123").unwrap()),
         // A Regular account too: mixed-case acceptance is a property of the hex
         // contract, not of the keyless classification, so it must hold for accounts
         // that classify as nothing.
@@ -1027,7 +1016,7 @@ fn main() {
     let hex_not_an_address: Vec<(String, &str)> = vec![
         (
             format!("0x{h}"),
-            "the canonical raw account id of AppAgent(123)",
+            "the canonical raw account id of Workspace primary account (123)",
         ),
         (
             format!("0x{}", h.to_uppercase()),
@@ -1057,7 +1046,7 @@ fn main() {
     let address_not_an_account_id: Vec<(String, &str)> = vec![
         (
             account_id.to_ss58check(),
-            "the canonical Trevo address of AppAgent(123)",
+            "the canonical Trevo address of Workspace primary account (123)",
         ),
         (
             account_id.to_ss58check_with_version(42).unwrap(),
@@ -1215,8 +1204,8 @@ fn main() {
 
     // 16. Identifier values every implementation must reject at *encode* time. This crate
     // enforces the u32 range through the type system, so these are unrepresentable here and the
-    // group exists for the Python and TypeScript implementations, whose runtime `AppAgentId` /
-    // `TransactionalId` constructors must reject them. Rejection is the contract; the
+    // group exists for the Python and TypeScript implementations, whose runtime `WorkspaceId` /
+    // `NumberedSubaccountId` constructors must reject them. Rejection is the contract; the
     // classification is per-language (Python splits TypeError/ValueError along the wrong-type
     // vs wrong-value line, TypeScript raises RangeError for both), so no `error_kind`.
     let u32_invalid_encode: Vec<(&str, &str)> = vec![
@@ -1256,16 +1245,16 @@ fn main() {
         ("ACCOUNT_ID_LENGTH", ACCOUNT_ID_LENGTH as u64),
         ("ACCOUNT_NAME_LENGTH", ACCOUNT_NAME_LENGTH as u64),
         (
-            "APP_AGENT_ACCOUNT_IDENTIFIER",
-            u64::from(APP_AGENT_ACCOUNT_IDENTIFIER),
+            "WORKSPACE_PRIMARY_ACCOUNT_IDENTIFIER",
+            u64::from(WORKSPACE_PRIMARY_ACCOUNT_IDENTIFIER),
         ),
         (
-            "TRANSACTIONAL_ACCOUNT_IDENTIFIER",
-            u64::from(TRANSACTIONAL_ACCOUNT_IDENTIFIER),
+            "NUMBERED_SUBACCOUNT_IDENTIFIER",
+            u64::from(NUMBERED_SUBACCOUNT_IDENTIFIER),
         ),
         (
-            "NAMED_ACCOUNT_IDENTIFIER",
-            u64::from(NAMED_ACCOUNT_IDENTIFIER),
+            "NAMED_SUBACCOUNT_IDENTIFIER",
+            u64::from(NAMED_SUBACCOUNT_IDENTIFIER),
         ),
         (
             "SS58_FORMAT_TREVO_ASSET_HUB",
@@ -1285,14 +1274,17 @@ fn main() {
     // Regular fall-through.
     let mut rng = Rng(0xC0DE_000A);
     let mismatch_accounts = [
-        (app_agent_account(rng.next_u32()), AccountType::AppAgent),
         (
-            transactional_account(rng.next_u32(), rng.next_u32()),
-            AccountType::Transactional,
+            workspace_primary_account(rng.next_u32()),
+            AccountType::Primary,
         ),
         (
-            named_account(rng.next_u32(), random_name(&mut rng)),
-            AccountType::Named,
+            numbered_subaccount_account(rng.next_u32(), rng.next_u32()),
+            AccountType::NumberedSubaccount,
+        ),
+        (
+            named_subaccount_account(rng.next_u32(), random_name(&mut rng)),
+            AccountType::NamedSubaccount,
         ),
         (AccountId32::from([0x11u8; 32]), AccountType::Regular),
     ];
@@ -1304,9 +1296,9 @@ fn main() {
             "self check: account must classify as its declared type"
         );
         for decode_as in [
-            AccountType::AppAgent,
-            AccountType::Transactional,
-            AccountType::Named,
+            AccountType::Primary,
+            AccountType::NumberedSubaccount,
+            AccountType::NamedSubaccount,
         ] {
             if decode_as == actual_type {
                 continue;
@@ -1330,14 +1322,18 @@ fn main() {
     }
 
     println!("{{");
-    print_group("app_agent", &app_agent, false);
-    print_group("transactional", &transactional, false);
-    print_group("named", &named, false);
+    print_group("primary", &primary, false);
+    print_group("numbered_subaccount", &numbered_subaccount, false);
+    print_group("named_subaccount", &named_subaccount, false);
     print_group("classify", &classify, false);
     print_group("ss58_formats", &ss58_formats, false);
     print_group("ss58_decode_only", &ss58_decode_only, false);
     print_group("ss58_invalid", &ss58_invalid, false);
-    print_group("named_invalid_encode", &named_invalid_encode, false);
+    print_group(
+        "named_subaccount_invalid_encode",
+        &named_subaccount_invalid_encode,
+        false,
+    );
     print_group("hex_invalid", &hex_invalid, false);
     print_group("hex_valid", &hex_valid, false);
     print_group("hex_not_an_address", &hex_not_an_address, false);

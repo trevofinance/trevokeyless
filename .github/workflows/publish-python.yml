@@ -1,7 +1,7 @@
 # Publishes the trevokeyless package to PyPI on a `python-vX.Y.Z` tag.
 #
 # One-time registry setup (no API token is stored): on PyPI, configure a Trusted
-# Publisher for the project with repository `trevo-finance/trevokeyless`, workflow
+# Publisher for the project with repository `trevofinance/trevokeyless`, workflow
 # `publish-python.yml`, and environment `release`.
 name: publish-python
 

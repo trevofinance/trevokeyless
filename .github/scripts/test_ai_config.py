@@ -51,17 +51,41 @@ class CoreConformanceTests(unittest.TestCase):
             errors = core.validate_manifest(root)
         self.assertTrue(any("decision_log" in error for error in errors))
 
-    def test_non_neutral_skill_metadata_is_detected(self) -> None:
+    def validate_example_skill(self, fields: str) -> list[str]:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             skill = root / ".agents/skills/example"
             skill.mkdir(parents=True)
-            (skill / "SKILL.md").write_text(
-                "---\nname: example\ndescription: Example.\nmodel: provider\n"
-                'metadata: {"authority":"authoring","review_guard":"none"}\n---\n'
-            )
-            errors = core.validate_skill(root, skill)
-        self.assertTrue(any("unsupported frontmatter" in error for error in errors))
+            (skill / "SKILL.md").write_text(f"---\nname: example\ndescription: Example.\n{fields}---\n")
+            return core.validate_skill(root, skill)
+
+    def test_valid_skill_metadata_block(self) -> None:
+        fields = 'metadata:\n  authority: review-only\n  review_guard: "required-at-top-level"\n'
+        self.assertEqual(self.validate_example_skill(fields), [])
+
+    def test_invalid_skill_metadata_is_rejected(self) -> None:
+        valid = "metadata:\n  authority: authoring\n  review_guard: none\n"
+        cases = (
+            ("", "must declare metadata"),
+            ("model: provider\n" + valid, "unsupported frontmatter"),
+            ("name: other\n" + valid, "duplicate frontmatter key"),
+            (valid + "metadata:\n  authority: authoring\n", "duplicate frontmatter key"),
+            (valid + "  authority: review-only\n", "duplicate skill metadata key"),
+            (valid + "  model: provider\n", "metadata fields are invalid"),
+            (valid.replace("authoring", "privileged"), "authority is invalid"),
+            (valid.replace("none", "optional"), "review_guard is invalid"),
+            (valid.replace("authoring", "review-only"), "requires a top-level guard"),
+            (valid.replace("authoring", "[authoring]"), "block string map"),
+            (valid.replace("  review_guard", "    review_guard"), "block string map"),
+            (valid.replace("none", "123"), "block string map"),
+            ('metadata: {"authority":"authoring","review_guard":"none"}\n', "block string map"),
+        )
+        for fields, message in cases:
+            with self.subTest(fields=fields):
+                self.assertTrue(
+                    any(message in error for error in self.validate_example_skill(fields)),
+                    message,
+                )
 
 
 if __name__ == "__main__":

@@ -1,8 +1,11 @@
+import { transformSync } from "@babel/core";
+import transformClasses from "@babel/plugin-transform-classes";
 import { build } from "esbuild";
 import { chromium } from "playwright";
 import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
-import { resolve } from "node:path";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
 
@@ -21,7 +24,7 @@ const packageRoot = packageArgument
 
 const smokeMarker = "__TREVO_KEYLESS_SMOKE_OK__";
 
-// The transactional address for appAgentId=123, taId=7 in the default SS58 format
+// The numbered subaccount address for workspaceId=123, numberedSubaccountId=7 in the default SS58 format
 // (5335, Trevo Asset Hub). Pinned from the Rust source of truth — the same encoding the
 // conformance fixture is generated from — and asserted verbatim below.
 //
@@ -31,30 +34,31 @@ const smokeMarker = "__TREVO_KEYLESS_SMOKE_OK__";
 // That is precisely the class of bug this browser/Hermes check exists to catch.
 const goldenAddress = "ttowKp8AmayDzZndoxrpir8aoWExipuzTu9WFEimiRp9XdH85";
 
-// The Named path is the one built from platform-sensitive constructs — the iterator spread of
+// The NamedSubaccount path is the one built from platform-sensitive constructs — the iterator spread of
 // a Uint8Array in String.fromCharCode(...nameBytes), Uint8Array.from(name, ...), and a per-byte
-// RegExp — none of which the Transactional golden above exercises. decodeAccountId
+// RegExp — none of which the NumberedSubaccount golden above exercises. decodeAccountId
 // (hex parsing, no SS58) is likewise never otherwise run outside Node. Both goldens are the
-// Rust source of truth's output for AppAgent 123 / name "Treasury-1".
-const goldenNamedAddress = "ttowKp8Amr7CWoMKAJY3HB7jTYkNwtizyuK85oxmPzeH3EQzx";
-const goldenNamedAccountId =
+// Rust source of truth's output for Workspace ID 123 and name "Treasury-1".
+const goldenNamedSubaccountAddress =
+  "ttowKp8Amr7CWoMKAJY3HB7jTYkNwtizyuK85oxmPzeH3EQzx";
+const goldenNamedSubaccountAccountId =
   "0x7b0000000354726561737572792d31fb632a3b888b21fa1146108d0912111e7e";
 const goldenAccountName = "Treasury-1";
 
 const smokeSource = `
   import {
     AccountType,
-    appAgentId,
-    transactionalId,
-    encodeTransactionalAddress,
-    encodeNamedAddress,
+    workspaceId,
+    numberedSubaccountId,
+    encodeNumberedSubaccountAddress,
+    encodeNamedSubaccountAddress,
     decodeAddress,
     decodeAccountId,
   } from "@trevofinance/trevokeyless";
 
-  const address = encodeTransactionalAddress({
-    appAgentId: appAgentId(123),
-    taId: transactionalId(7),
+  const address = encodeNumberedSubaccountAddress({
+    workspaceId: workspaceId(123),
+    numberedSubaccountId: numberedSubaccountId(7),
   });
   if (address !== ${JSON.stringify(goldenAddress)}) {
     throw new Error(
@@ -66,43 +70,43 @@ const smokeSource = `
   }
   const decoded = decodeAddress(address);
   if (
-    decoded.accountType !== AccountType.Transactional ||
-    decoded.appAgentId !== 123 ||
-    decoded.taId !== 7
+    decoded.accountType !== AccountType.NumberedSubaccount ||
+    decoded.workspaceId !== 123 ||
+    decoded.numberedSubaccountId !== 7
   ) {
     throw new Error("platform bundle round-trip failed");
   }
 
-  const namedAddress = encodeNamedAddress({
-    appAgentId: appAgentId(123),
+  const namedSubaccountAddress = encodeNamedSubaccountAddress({
+    workspaceId: workspaceId(123),
     accountName: ${JSON.stringify(goldenAccountName)},
   });
-  if (namedAddress !== ${JSON.stringify(goldenNamedAddress)}) {
+  if (namedSubaccountAddress !== ${JSON.stringify(goldenNamedSubaccountAddress)}) {
     throw new Error(
-      "platform bundle encoded the wrong Named address: expected " +
-        ${JSON.stringify(goldenNamedAddress)} +
+      "platform bundle encoded the wrong NamedSubaccount address: expected " +
+        ${JSON.stringify(goldenNamedSubaccountAddress)} +
         ", got " +
-        namedAddress,
+        namedSubaccountAddress,
     );
   }
-  const decodedName = decodeAddress(namedAddress);
+  const decodedName = decodeAddress(namedSubaccountAddress);
   if (
-    decodedName.accountType !== AccountType.Named ||
-    decodedName.appAgentId !== 123 ||
+    decodedName.accountType !== AccountType.NamedSubaccount ||
+    decodedName.workspaceId !== 123 ||
     decodedName.accountName !== ${JSON.stringify(goldenAccountName)}
   ) {
-    throw new Error("platform bundle Named round-trip failed");
+    throw new Error("platform bundle NamedSubaccount round-trip failed");
   }
-  if (decodedName.accountId !== ${JSON.stringify(goldenNamedAccountId)}) {
+  if (decodedName.accountId !== ${JSON.stringify(goldenNamedSubaccountAccountId)}) {
     throw new Error(
-      "platform bundle produced the wrong Named account id: got " +
+      "platform bundle produced the wrong named subaccount id: got " +
         decodedName.accountId,
     );
   }
 
-  const fromAccountId = decodeAccountId(${JSON.stringify(goldenNamedAccountId)});
+  const fromAccountId = decodeAccountId(${JSON.stringify(goldenNamedSubaccountAccountId)});
   if (
-    fromAccountId.accountType !== AccountType.Named ||
+    fromAccountId.accountType !== AccountType.NamedSubaccount ||
     fromAccountId.accountName !== ${JSON.stringify(goldenAccountName)} ||
     fromAccountId.address !== null
   ) {
@@ -207,18 +211,37 @@ async function checkHermesRuntime() {
     throw new Error(`Hermes executable not found: ${hermesBinary}`);
   }
   const source = await bundle(targets.reactNative, "es2015");
-  const result = spawnSync(hermesBinary, [], {
-    encoding: "utf8",
-    input: source,
-    maxBuffer: 10 * 1024 * 1024,
-  });
-  if (result.error) {
-    throw result.error;
+  // The bundled Hermes parser needs classes lowered, as in a React Native build.
+  const code = transformSync(source, {
+    babelrc: false,
+    configFile: false,
+    plugins: [transformClasses],
+  })?.code;
+  if (!code) {
+    throw new Error("Babel did not produce a Hermes smoke script");
   }
-  if (result.status !== 0 || !result.stdout.includes(smokeMarker)) {
-    throw new Error(
-      `Hermes runtime check failed (exit ${String(result.status)}):\n${result.stderr || result.stdout}`,
-    );
+  const directory = mkdtempSync(join(tmpdir(), "trevokeyless-hermes-"));
+  try {
+    // A filename selects script mode and keeps multiline statements together.
+    const script = join(directory, "smoke.js");
+    writeFileSync(script, code, "utf8");
+    const result = spawnSync(hermesBinary, [script], {
+      encoding: "utf8",
+      maxBuffer: 10 * 1024 * 1024,
+    });
+    if (result.error) {
+      throw result.error;
+    }
+    if (
+      result.status !== 0 ||
+      !result.stdout.split(/\r?\n/).includes(smokeMarker)
+    ) {
+      throw new Error(
+        `Hermes runtime check failed (exit ${String(result.status)}):\n${result.stderr || result.stdout}`,
+      );
+    }
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
   }
   const version = spawnSync(hermesBinary, ["-version"], { encoding: "utf8" });
   if (version.error || version.status !== 0) {

@@ -6,47 +6,51 @@ discovery pattern. The ignored calls must remain type errors: strict mypy enable
 """
 
 from trevokeyless import (
-    AppAgentId,
-    TransactionalId,
-    decode_app_agent_account_id,
-    decode_transactional_account_id,
-    encode_app_agent_account_id,
-    encode_transactional_account_id,
+    NumberedSubaccountId,
+    WorkspaceId,
+    decode_numbered_subaccount_account_id,
+    decode_workspace_primary_account_id,
+    encode_numbered_subaccount_account_id,
+    encode_workspace_primary_account_id,
 )
 
 
 def identifier_types_are_not_interchangeable() -> None:
-    app_agent_id = AppAgentId(1)
-    transactional_id = TransactionalId(2)
+    workspace_id = WorkspaceId(1)
+    numbered_subaccount_id = NumberedSubaccountId(2)
 
-    encode_app_agent_account_id(app_agent_id)
-    encode_transactional_account_id(app_agent_id=app_agent_id, ta_id=transactional_id)
+    encode_workspace_primary_account_id(workspace_id)
+    encode_numbered_subaccount_account_id(workspace_id=workspace_id, numbered_subaccount_id=numbered_subaccount_id)
 
-    encode_app_agent_account_id(transactional_id)  # type: ignore[arg-type]
-    encode_transactional_account_id(
-        app_agent_id=transactional_id,  # type: ignore[arg-type]
-        ta_id=app_agent_id,  # type: ignore[arg-type]
+    encode_workspace_primary_account_id(numbered_subaccount_id)  # type: ignore[arg-type]
+    encode_numbered_subaccount_account_id(
+        workspace_id=numbered_subaccount_id,  # type: ignore[arg-type]
+        numbered_subaccount_id=workspace_id,  # type: ignore[arg-type]
     )
 
     # A plain int is not an identifier either: the nominal types must be constructed
     # (which is where the u32 range is enforced), not implied.
-    encode_app_agent_account_id(1)  # type: ignore[arg-type]
+    encode_workspace_primary_account_id(1)  # type: ignore[arg-type]
 
 
 def identifier_types_are_usable_as_ints() -> None:
     # The identifiers are int subclasses, so they stay usable in integer contexts.
-    app_agent_id = AppAgentId(1)
-    plain: int = app_agent_id
+    workspace_id = WorkspaceId(1)
+    plain: int = workspace_id
     _ = plain + 1
-    _ = app_agent_id.to_bytes(4, byteorder="little")
+    _ = workspace_id.to_bytes(4, byteorder="little")
 
 
 def decoders_return_the_identifier_types() -> None:
-    account_id = encode_app_agent_account_id(AppAgentId(1))
-    app_agent_id: AppAgentId = decode_app_agent_account_id(account_id)
-    encode_app_agent_account_id(app_agent_id)
+    account_id = encode_workspace_primary_account_id(WorkspaceId(1))
+    workspace_id: WorkspaceId = decode_workspace_primary_account_id(account_id)
+    encode_workspace_primary_account_id(workspace_id)
 
-    transactional_account_id = encode_transactional_account_id(app_agent_id=AppAgentId(1), ta_id=TransactionalId(2))
-    decoded = decode_transactional_account_id(transactional_account_id)
-    ta_id: TransactionalId = decoded.ta_id
-    encode_transactional_account_id(app_agent_id=decoded.app_agent_id, ta_id=ta_id)
+    numbered_subaccount_account_id = encode_numbered_subaccount_account_id(
+        workspace_id=WorkspaceId(1), numbered_subaccount_id=NumberedSubaccountId(2)
+    )
+    decoded = decode_numbered_subaccount_account_id(numbered_subaccount_account_id)
+    numbered_subaccount_id: NumberedSubaccountId = decoded.numbered_subaccount_id
+    encode_numbered_subaccount_account_id(
+        workspace_id=decoded.workspace_id, numbered_subaccount_id=numbered_subaccount_id
+    )

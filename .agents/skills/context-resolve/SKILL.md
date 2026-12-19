@@ -1,7 +1,9 @@
 ---
 name: context-resolve
 description: Resolve the smallest complete provider-neutral context set for a Keyless task before planning, implementation, review, validation, documentation, or release work.
-metadata: {"authority":"non-authoring","review_guard":"none"}
+metadata:
+  authority: non-authoring
+  review_guard: none
 ---
 
 # Resolve repository context

@@ -1,30 +1,21 @@
 # Trevo Keyless Account Encoding and Decoding Library
 
-Encoding and decoding for Trevo keyless accounts: App Agent root accounts, transactional accounts,
-and named accounts.
+Encoding and decoding for Trevo keyless accounts: Workspace primary accounts, numbered subaccounts, and named subaccounts.
 
-A **keyless account** is a 32-byte on-chain account identifier whose private key is deliberately
-unknown. Its bytes are deterministically derived from a set of logical identifiers (AppAgentId and
-optionally a TransactionalId or AccountName), so anyone can compute the address from the
-identifiers and read back, by inspecting the bytes alone, which App Agent controls the account
-under the Trevo chain's rules.
+A **keyless account** is a 32-byte account ID derived from a Workspace ID, its account
+type, and, for a subaccount, its number or name. The Trevo runtime establishes authority
+to act for the Workspace and rejects direct signatures from keyless accounts.
 
-Because no private key is known, keyless accounts cannot sign transactions. Instead, an App Agent
-acts on behalf of its keyless accounts by submitting App Transactions on Trevo blockchain.
-
-**Classification is not authorization.** The keyless checksum involves no key material and no
-secret of any kind — *anyone* can construct a valid keyless account embedding *any* AppAgentId,
-for free. Never grant privileges (allow-listing, fee waivers, webhook trust, ...) to an account
-merely because it decodes to a particular AppAgentId. See the
-[security model](https://github.com/trevo-finance/trevokeyless/blob/main/docs/security-model.md) for the full
-contract.
+Decoding recovers the embedded identifiers. Workspace existence, issuer identity, and
+permission to act require separate evidence. For vulnerability reporting, see the
+[security policy](https://github.com/trevofinance/trevokeyless/security/policy).
 
 ## Byte layout
 
 ```text
-AppAgent root account:   [0..=3] AppAgentId | [4] type=1 | [5..=31]  checksum
-Transactional account:   [0..=3] AppAgentId | [4] type=2 | [5..=8] TransactionalId | [9..=31]  checksum
-Named account:           [0..=3] AppAgentId | [4] type=3 | [5..=14] AccountName     | [15..=31] checksum
+Workspace primary account: [0..=3] WorkspaceId | [4] type=1 | [5..=31] checksum
+Numbered subaccount:       [0..=3] WorkspaceId | [4] type=2 | [5..=8] NumberedSubaccountId | [9..=31] checksum
+Named subaccount:          [0..=3] WorkspaceId | [4] type=3 | [5..=14] AccountName | [15..=31] checksum
 ```
 
 The checksum bytes are `blake2_256(open_part)[N..]` where N is the length of the open part.
@@ -38,7 +29,7 @@ address methods shown below:
 
 ```toml
 [dependencies]
-trevokeyless = { version = "2.0.0", features = ["ss58"] }
+trevokeyless = { version = "3.0.0", features = ["ss58"] }
 ```
 
 ## Example
@@ -47,25 +38,25 @@ trevokeyless = { version = "2.0.0", features = ["ss58"] }
 use trevokeyless::*;
 
 // Encode each of the three keyless account types.
-let app_agent_id = AppAgentId::new(123);
-let root = encode_app_agent_account(app_agent_id);
-let transactional = encode_transactional_account(
-    TransactionalAccountIdentifiers::new(app_agent_id, TransactionalId::new(7)),
+let workspace_id = WorkspaceId::new(123);
+let primary = encode_workspace_primary_account(workspace_id);
+let numbered_subaccount = encode_numbered_subaccount(
+    NumberedSubaccountIdentifiers::new(workspace_id, NumberedSubaccountId::new(7)),
 );
 // AccountName validates on construction: exactly 10 bytes from `0-9 a-z A-Z - #`.
 // Names are case-sensitive — "Treasury-1" and "treasury-1" are different accounts.
-let named = encode_named_account(
-    NamedAccountIdentifiers::new(app_agent_id, AccountName::new(b"hot-wallet").unwrap()),
+let named_subaccount = encode_named_subaccount(
+    NamedSubaccountIdentifiers::new(workspace_id, AccountName::new(b"hot-wallet").unwrap()),
 );
 
 // The typed decoders return the identifiers of one expected type, or an error.
-assert_eq!(decode_app_agent_account(&root).unwrap(), app_agent_id);
+assert_eq!(decode_workspace_primary_account(&primary).unwrap(), workspace_id);
 
 // decode_account_info classifies *any* account id — this is the runtime's entry point.
-match decode_account_info(&transactional) {
-    BlockchainAccountInfo::Transactional { app_agent_id, ta_id, .. } => {
-        assert_eq!(app_agent_id, AppAgentId::new(123));
-        assert_eq!(ta_id, TransactionalId::new(7));
+match decode_account_info(&numbered_subaccount) {
+    BlockchainAccountInfo::NumberedSubaccount { workspace_id, numbered_subaccount_id, .. } => {
+        assert_eq!(workspace_id, WorkspaceId::new(123));
+        assert_eq!(numbered_subaccount_id, NumberedSubaccountId::new(7));
     }
     _ => unreachable!(),
 }
@@ -78,16 +69,16 @@ assert!(matches!(
 ));
 
 // SS58 address encoding (feature `ss58`).
-let address = named.to_ss58check();
-assert_eq!(AccountId32::from_ss58check(&address).unwrap(), named);
+let address = named_subaccount.to_ss58check();
+assert_eq!(AccountId32::from_ss58check(&address).unwrap(), named_subaccount);
 
 // A valid address of an unexpected type decodes but fails the typed decoder.
-let err = decode_app_agent_account(&transactional).unwrap_err();
+let err = decode_workspace_primary_account(&numbered_subaccount).unwrap_err();
 assert!(matches!(
     err,
     KeylessDecodeError::WrongAccountType {
-        expected: AccountType::AppAgent,
-        found: AccountType::Transactional,
+        expected: AccountType::Primary,
+        found: AccountType::NumberedSubaccount,
     },
 ));
 ```
@@ -120,7 +111,7 @@ assert!(matches!(
 
 - **Accounts, not addresses.** Unlike the Python and TypeScript trevokeyless libraries,
   whose entry points take and return SS58 address *strings*, this crate separates the two
-  layers: `encode_*_account` returns the raw 32-byte `AccountId32`, and rendering it as an
+  layers. The keyless encoders return the raw 32-byte `AccountId32`, and rendering it as an
   address is an explicit `to_ss58check*` call. The crate's primary consumer is the chain
   runtime, which works in account ids; address strings are an off-chain presentation.
 - **SCALE support is opt-in.** The `scale` feature implements

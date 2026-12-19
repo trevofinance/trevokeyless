@@ -44,6 +44,8 @@ jobs:
           cache: npm
           cache-dependency-path: keyless-ts/package-lock.json
       - name: Run reusable TypeScript checks
+        env:
+          npm_config_engine_strict: 'true'
         run: python3 .github/scripts/run_checks.py ts
 
       - name: Audit dependencies
@@ -72,16 +74,16 @@ jobs:
           # and the step after it would then be type-checking against nothing.
           npm install "$TARBALL"
           node --input-type=commonjs -e "
-          const { appAgentId, encodeAppAgentAddress, decodeAddress, encodeAddress, Ss58Error } = require('@trevofinance/trevokeyless');
-          const address = encodeAppAgentAddress({ appAgentId: appAgentId(123) });
+          const { workspaceId, encodeWorkspacePrimaryAddress, decodeAddress, encodeAddress, Ss58Error } = require('@trevofinance/trevokeyless');
+          const address = encodeWorkspacePrimaryAddress({ workspaceId: workspaceId(123) });
           if (address !== 'ttowKp8AmQuGfbBGikG2pbdYNnErhHRaLrdktJeZEfJVeVnTp') process.exit(1);
           if (encodeAddress(decodeAddress(address).accountId) !== address) process.exit(1);
           if (typeof Ss58Error !== 'function') process.exit(1);
           console.log('require interop OK');
           "
           node --input-type=module -e "
-          import { appAgentId, encodeAppAgentAddress, decodeAddress, encodeAddress, Ss58Error } from '@trevofinance/trevokeyless';
-          const address = encodeAppAgentAddress({ appAgentId: appAgentId(123) });
+          import { workspaceId, encodeWorkspacePrimaryAddress, decodeAddress, encodeAddress, Ss58Error } from '@trevofinance/trevokeyless';
+          const address = encodeWorkspacePrimaryAddress({ workspaceId: workspaceId(123) });
           if (address !== 'ttowKp8AmQuGfbBGikG2pbdYNnErhHRaLrdktJeZEfJVeVnTp') process.exit(1);
           if (encodeAddress(decodeAddress(address).accountId) !== address) process.exit(1);
           if (typeof Ss58Error !== 'function') process.exit(1);
@@ -101,8 +103,8 @@ jobs:
           {"compilerOptions":{"module":"node16","moduleResolution":"node16","strict":true,"noEmit":true,"target":"ES2022"}}
           JSON
           cat > use.mts <<'TS'
-          import { appAgentId, encodeAppAgentAddress } from "@trevofinance/trevokeyless";
-          export const address: string = encodeAppAgentAddress({ appAgentId: appAgentId(1) });
+          import { workspaceId, encodeWorkspacePrimaryAddress } from "@trevofinance/trevokeyless";
+          export const address: string = encodeWorkspacePrimaryAddress({ workspaceId: workspaceId(1) });
           TS
           cp use.mts use.cts
           npx tsc -p tsconfig.json

@@ -17,7 +17,7 @@ if sys.version_info >= (3, 11):
 else:
     # This script runs on every interpreter in the check-python matrix, and tomllib is
     # only in the standard library from 3.11. tomli is its backport (and the same code):
-    # it is in requirements-dev.txt on every platform, via pip-audit.
+    # it is pinned in requirements-dev.txt for every platform.
     import tomli as tomllib
 
 

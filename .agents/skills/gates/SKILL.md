@@ -1,7 +1,9 @@
 ---
 name: gates
 description: Run the local CI-equivalent gate suite for one trevokeyless package (rust, python, ts), the CI helper scripts, the cross-language differential check, or everything. Use when asked to run gates, tests, or local CI; accepts rust, python, ts, scripts, cross, or all.
-metadata: {"authority":"non-authoring","review_guard":"required-at-top-level"}
+metadata:
+  authority: non-authoring
+  review_guard: required-at-top-level
 ---
 
 # Local CI gates

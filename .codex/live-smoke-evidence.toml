@@ -1,17 +1,17 @@
 schema_version = 1
 adapter = "codex"
-client_version = "codex-cli 0.150.0-alpha.8"
-recorded_at = "2026-08-24"
-input_digest = "sha256:f2666c15c845636629f7b22fa8a20afdede1cd651102f3598c1d4007a2f102e2"
+client_version = "codex-cli 0.179.0"
+recorded_at = "2026-12-19"
+input_digest = "sha256:0fae1f8cd83f05157ef96864baa35ea11974e0acb06a536d69856a9408d387a6"
 
 [probe.root_context]
-result = "NOT_RUN"
-summary = "The CLI version was recorded, but no fresh account-backed root probe was run."
+result = "PASS"
+summary = "A fresh root session identified the automatically loaded AGENTS.md and verified run_checks.py as the check owner."
 
 [probe.nested_context]
-result = "NOT_RUN"
-summary = "The CLI version was recorded, but no fresh account-backed nested probe was run."
+result = "PASS"
+summary = "A fresh Rust package session identified both the root and Rust package routers from its launch context."
 
 [probe.portable_skill]
-result = "NOT_RUN"
-summary = "The CLI version was recorded, but no fresh account-backed skill probe was run."
+result = "PASS"
+summary = "A fresh session used the canonical context-resolve skill and ran its resolver successfully for the Rust implementation scope."

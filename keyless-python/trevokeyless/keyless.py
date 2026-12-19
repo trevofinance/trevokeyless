@@ -7,13 +7,13 @@ Instead, it is derived from a combination of identifiers and checksums, making i
 use cases such as tracking and verification.
 
 Examples:
-    # Encode an AppAgent keyless address
-    app_agent_id = AppAgentId(123)
-    app_agent_address = encode_app_agent_address(app_agent_id)
+    # Encode a Workspace primary address
+    workspace_id = WorkspaceId(123)
+    workspace_primary_address = encode_workspace_primary_address(workspace_id)
 
     # Decode the keyless address
-    decoded_app_agent_id = decode_app_agent_address(app_agent_address)
-    assert decoded_app_agent_id == app_agent_id
+    decoded_workspace_id = decode_workspace_primary_address(workspace_primary_address)
+    assert decoded_workspace_id == workspace_id
 """
 
 import re
@@ -26,22 +26,22 @@ from ._ss58 import SS58_FORMAT_MAX as _SS58_FORMAT_MAX
 from ._ss58 import Ss58Error, ss58_decode, ss58_encode
 from ._ss58 import _text_encoder_utf8_length as _utf8_length
 
-# Length in bytes of the name embedded in a Named account. Every allowed character is
+# Length in bytes of the name embedded in a named subaccount. Every allowed character is
 # one-byte ASCII, so this is equivalently the number of allowed characters. Mirrors the
 # Rust `ACCOUNT_NAME_LENGTH`.
 ACCOUNT_NAME_LENGTH = 10
 
 SS58_FORMAT_TREVO_ASSET_HUB = 5335
 
-# Largest value of a u32 identifier (AppAgent ID, TA ID). Mirrors the `u32` types of the
+# Largest value of a u32 identifier (Workspace ID, numbered subaccount ID). Mirrors the `u32` types of the
 # Rust implementation and the `U32_MAX` bound of the TypeScript implementation.
 U32_MAX = 4294967295
 
 # The byte-[4] account type discriminants of a keyless account id, under the same names as
 # the Rust constants. They equal the corresponding `AccountType` values.
-APP_AGENT_ACCOUNT_IDENTIFIER = 1
-TRANSACTIONAL_ACCOUNT_IDENTIFIER = 2
-NAMED_ACCOUNT_IDENTIFIER = 3
+WORKSPACE_PRIMARY_ACCOUNT_IDENTIFIER = 1
+NUMBERED_SUBACCOUNT_IDENTIFIER = 2
+NAMED_SUBACCOUNT_IDENTIFIER = 3
 
 # A raw account id accepted by decode_account_id: "0x" followed by exactly 64 hex
 # characters. bytes.fromhex is lenient about ASCII whitespace, so the shape must be
@@ -102,15 +102,15 @@ def _validate_u32(value: int, label: str) -> None:
         raise ValueError(msg)
 
 
-class AppAgentId(int):
-    """Numeric identifier of an AppAgent: an ``int`` in the u32 range [0, 4294967295].
+class WorkspaceId(int):
+    """Numeric identifier of a Workspace: an ``int`` in the u32 range [0, 4294967295].
 
     A validating ``int`` subclass rather than a ``typing.NewType``: the constructor
     rejects out-of-range and wrong-typed values at the point of construction, exactly
-    like the TypeScript ``appAgentId()`` factory, instead of deferring the failure to an
+    like the TypeScript ``workspaceId()`` factory, instead of deferring the failure to an
     encoder (or letting it through entirely at an untyped call site). Being an ``int``,
     it supports arithmetic, ``to_bytes``, and equality with plain ints, and is a distinct
-    type from :class:`TransactionalId`, so a type checker catches transposed identifiers.
+    type from :class:`NumberedSubaccountId`, so a type checker catches transposed identifiers.
 
     Raises:
         TypeError: If the value is not an int (``bool`` included).
@@ -120,16 +120,16 @@ class AppAgentId(int):
     __slots__ = ()
 
     # PYI034 wants `Self`, which typing only gained in 3.11; the package supports 3.10.
-    def __new__(cls, value: int) -> "AppAgentId":  # noqa: PYI034
-        _validate_u32(value, "app_agent_id")
+    def __new__(cls, value: int) -> "WorkspaceId":  # noqa: PYI034
+        _validate_u32(value, "workspace_id")
         return super().__new__(cls, value)
 
 
-class TransactionalId(int):
-    """Numeric identifier of a Transactional account: an ``int`` in the u32 range
+class NumberedSubaccountId(int):
+    """Numeric identifier of a numbered subaccount: an ``int`` in the u32 range
     [0, 4294967295].
 
-    The counterpart of :class:`AppAgentId` for Transactional identifiers; validating and
+    The counterpart of :class:`WorkspaceId` for numbered subaccount identifiers; validating and
     distinct for the same reasons.
 
     Raises:
@@ -139,21 +139,16 @@ class TransactionalId(int):
 
     __slots__ = ()
 
-    def __new__(cls, value: int) -> "TransactionalId":  # noqa: PYI034
-        _validate_u32(value, "ta_id")
+    def __new__(cls, value: int) -> "NumberedSubaccountId":  # noqa: PYI034
+        _validate_u32(value, "numbered_subaccount_id")
         return super().__new__(cls, value)
 
 
 class AccountType(IntEnum):
     Regular = 0
-    AppAgent = APP_AGENT_ACCOUNT_IDENTIFIER
-    Transactional = TRANSACTIONAL_ACCOUNT_IDENTIFIER
-    Named = NAMED_ACCOUNT_IDENTIFIER
-
-
-def _account_type_article(account_type: AccountType) -> str:
-    """The indefinite article for an account type name ("an" before AppAgent)."""
-    return "an" if account_type is AccountType.AppAgent else "a"
+    Primary = WORKSPACE_PRIMARY_ACCOUNT_IDENTIFIER
+    NumberedSubaccount = NUMBERED_SUBACCOUNT_IDENTIFIER
+    NamedSubaccount = NAMED_SUBACCOUNT_IDENTIFIER
 
 
 class AccountTypeMismatchError(ValueError):
@@ -171,7 +166,7 @@ class AccountTypeMismatchError(ValueError):
 
     def __init__(self, expected: AccountType, found: AccountType) -> None:
         # bool is rejected explicitly first: it is an int subclass, so True would
-        # otherwise silently coerce to AccountType.AppAgent below — the package-wide
+        # otherwise silently coerce to AccountType.Primary below — the package-wide
         # convention is that bool never stands in for an int.
         if isinstance(expected, bool) or isinstance(found, bool):
             msg = "expected and found must be AccountType members (or their int values), not bool"
@@ -182,10 +177,7 @@ class AccountTypeMismatchError(ValueError):
         # untyped caller may pass the numeric values (0-3); they coerce to the members.
         self.expected = AccountType(expected)
         self.found = AccountType(found)
-        super().__init__(
-            f"Provided address is not {_account_type_article(self.expected)} {self.expected.name} "
-            f"address but is {_account_type_article(self.found)} {self.found.name} address"
-        )
+        super().__init__(f"Provided address is not a {self.expected.name} address but is a {self.found.name} address")
 
     def __reduce__(self) -> tuple[type, tuple[object, ...]]:
         # Rebuild from the (expected, found) pair — the cross-language contract — rather
@@ -201,7 +193,7 @@ _ACCOUNT_NAME_ERROR_KINDS: Final[tuple[AccountNameErrorKind, ...]] = get_args(Ac
 
 
 class AccountNameError(ValueError):
-    """Raised when a Named account name violates the shared wire contract.
+    """Raised when a named subaccount name violates the shared wire contract.
 
     ``kind`` is stable machine-readable data; the human-readable messages remain the
     exact messages shared by all three implementations.
@@ -228,10 +220,10 @@ class AccountNameError(ValueError):
 
 
 class AccountName(str):
-    """The name embedded in a Named account: exactly 10 UTF-8 bytes from `0-9 a-z A-Z - #`.
+    """The name embedded in a named subaccount: exactly 10 UTF-8 bytes from `0-9 a-z A-Z - #`.
 
     A validating ``str`` subclass rather than a bare alias, for the same reason
-    :class:`AppAgentId` is a validating ``int`` subclass: the constructor rejects an invalid
+    :class:`WorkspaceId` is a validating ``int`` subclass: the constructor rejects an invalid
     name at the point of construction — where the caller can see it — instead of deferring the
     failure to an encoder. It is the counterpart of the Rust ``AccountName`` newtype and of the
     TypeScript ``accountName()`` factory.
@@ -244,7 +236,7 @@ class AccountName(str):
     convention.)
 
     Names are case-sensitive, exact byte strings: ``Treasury-1`` and ``treasury-1`` are two
-    different accounts of the same App Agent. Never case-fold or trim a name.
+    different accounts of the same Workspace. Never case-fold or trim a name.
 
     Raises:
         TypeError: If the value is not a str.
@@ -260,14 +252,14 @@ class AccountName(str):
 
 
 # Non-throwing counterparts of the validating constructors above, mirroring the
-# TypeScript ``isAppAgentId`` / ``isTransactionalId`` / ``isAccountName`` type guards.
+# TypeScript ``isWorkspaceId`` / ``isNumberedSubaccountId`` / ``isAccountName`` type guards.
 # Each reuses the constructor's exact validation rules rather than restating them, and
 # narrows for a type checker without blessing the value at runtime — the encoders
 # re-validate regardless, exactly as they do for the constructed types.
 
 
-def is_app_agent_id(value: object) -> TypeGuard[AppAgentId]:
-    """Non-throwing counterpart of :class:`AppAgentId` — True when the constructor
+def is_workspace_id(value: object) -> TypeGuard[WorkspaceId]:
+    """Non-throwing counterpart of :class:`WorkspaceId` — True when the constructor
     would accept the value.
 
     Args:
@@ -275,7 +267,7 @@ def is_app_agent_id(value: object) -> TypeGuard[AppAgentId]:
 
     Returns:
         bool: True if the value is an ``int`` (``bool`` excluded) in the u32 range
-        [0, 4294967295]; narrows the value to :class:`AppAgentId` for a type checker.
+        [0, 4294967295]; narrows the value to :class:`WorkspaceId` for a type checker.
     """
     if isinstance(value, bool) or not isinstance(value, int):
         return False
@@ -286,8 +278,8 @@ def is_app_agent_id(value: object) -> TypeGuard[AppAgentId]:
     return True
 
 
-def is_transactional_id(value: object) -> TypeGuard[TransactionalId]:
-    """Non-throwing counterpart of :class:`TransactionalId` — True when the constructor
+def is_numbered_subaccount_id(value: object) -> TypeGuard[NumberedSubaccountId]:
+    """Non-throwing counterpart of :class:`NumberedSubaccountId` — True when the constructor
     would accept the value.
 
     Args:
@@ -295,7 +287,7 @@ def is_transactional_id(value: object) -> TypeGuard[TransactionalId]:
 
     Returns:
         bool: True if the value is an ``int`` (``bool`` excluded) in the u32 range
-        [0, 4294967295]; narrows the value to :class:`TransactionalId` for a type
+        [0, 4294967295]; narrows the value to :class:`NumberedSubaccountId` for a type
         checker.
     """
     if isinstance(value, bool) or not isinstance(value, int):
@@ -417,44 +409,44 @@ class RegularAccountInfo:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class AppAgentAccountInfo:
-    """Decoded identity of an AppAgent account."""
+class WorkspacePrimaryAccountInfo:
+    """Decoded identity of a Workspace primary account."""
 
     address: BlockchainAddress | None
     account_id: BlockchainAccountId
-    app_agent_id: AppAgentId
-    account_type: Literal[AccountType.AppAgent] = field(init=False, default=AccountType.AppAgent)
+    workspace_id: WorkspaceId
+    account_type: Literal[AccountType.Primary] = field(init=False, default=AccountType.Primary)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class TransactionalAccountInfo:
-    """Decoded identity of a Transactional account."""
+class NumberedSubaccountInfo:
+    """Decoded identity of a numbered subaccount."""
 
     address: BlockchainAddress | None
     account_id: BlockchainAccountId
-    app_agent_id: AppAgentId
-    ta_id: TransactionalId
-    account_type: Literal[AccountType.Transactional] = field(init=False, default=AccountType.Transactional)
+    workspace_id: WorkspaceId
+    numbered_subaccount_id: NumberedSubaccountId
+    account_type: Literal[AccountType.NumberedSubaccount] = field(init=False, default=AccountType.NumberedSubaccount)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class NamedAccountInfo:
-    """Decoded identity of a Named account."""
+class NamedSubaccountInfo:
+    """Decoded identity of a named subaccount."""
 
     address: BlockchainAddress | None
     account_id: BlockchainAccountId
-    app_agent_id: AppAgentId
+    workspace_id: WorkspaceId
     account_name: AccountName
-    account_type: Literal[AccountType.Named] = field(init=False, default=AccountType.Named)
+    account_type: Literal[AccountType.NamedSubaccount] = field(init=False, default=AccountType.NamedSubaccount)
 
 
 BlockchainAccountInfo: TypeAlias = (
-    RegularAccountInfo | AppAgentAccountInfo | TransactionalAccountInfo | NamedAccountInfo
+    RegularAccountInfo | WorkspacePrimaryAccountInfo | NumberedSubaccountInfo | NamedSubaccountInfo
 )
 """Immutable, per-variant decoded account identity.
 
 Every variant contains only the identifiers valid for that account type, so callers
-cannot construct contradictory states such as a Regular account with an AppAgent ID.
+cannot construct contradictory states such as a Regular account with a Workspace ID.
 ``address`` is the input SS58 spelling, or ``None`` for ``decode_account_id``;
 ``account_id`` is always normalized lowercase ``0x`` hex.
 """
@@ -598,7 +590,7 @@ def _validate_account_name(name: str) -> None:
     # Short-circuit on the code-point count before walking the string: UTF-8 encodes every
     # code point in at least one byte, so a name longer than ACCOUNT_NAME_LENGTH characters
     # cannot be ACCOUNT_NAME_LENGTH bytes. Without this, a caller-supplied name (the natural
-    # input of encode_named_address) is scanned in full — a linear amplification vector, and
+    # input of encode_named_subaccount_address) is scanned in full — a linear amplification vector, and
     # the only entry point that did not bound its input up front.
     if len(name) > ACCOUNT_NAME_LENGTH or _utf8_length(name) != ACCOUNT_NAME_LENGTH:
         kind: AccountNameErrorKind = "InvalidLength"
@@ -611,7 +603,7 @@ def _validate_account_name(name: str) -> None:
 
 def _decode_account_name(name_bytes: bytes) -> AccountName | None:
     """
-    Decodes the raw name bytes of a Named account, validating the character set.
+    Decodes the raw name bytes of a named subaccount, validating the character set.
 
     Anyone can construct an account id that carries a valid checksum over arbitrary name
     bytes (no private key is needed), so the name bytes must be validated during decoding.
@@ -621,7 +613,7 @@ def _decode_account_name(name_bytes: bytes) -> AccountName | None:
     length check is needed here.
 
     Args:
-        name_bytes (bytes): The raw 10 name bytes of the Named account.
+        name_bytes (bytes): The raw 10 name bytes of the named subaccount.
 
     Returns:
         AccountName | None: The decoded name, or None if the bytes are not a valid account
@@ -655,33 +647,33 @@ def _hex_account_id(open_part: bytes) -> BlockchainAccountId:
     return "0x" + _account_id_from_open_part(open_part).hex()
 
 
-def _app_agent_open_part(app_agent_id: AppAgentId) -> bytes:
-    """The open part of an AppAgent account: AppAgent ID (LE) + the type identifier.
+def _workspace_primary_open_part(workspace_id: WorkspaceId) -> bytes:
+    """The open part of a Workspace primary account: Workspace ID (LE) + the type identifier.
 
-    The identifiers are validated here rather than relying on the AppAgentId /
-    TransactionalId constructors: untyped callers can pass a plain int straight to a
+    The identifiers are validated here rather than relying on the WorkspaceId /
+    NumberedSubaccountId constructors: untyped callers can pass a plain int straight to a
     public encoder, and it must be checked exactly like a constructed identifier.
     """
-    _validate_u32(app_agent_id, "app_agent_id")
-    return app_agent_id.to_bytes(4, byteorder="little") + bytes([APP_AGENT_ACCOUNT_IDENTIFIER])
+    _validate_u32(workspace_id, "workspace_id")
+    return workspace_id.to_bytes(4, byteorder="little") + bytes([WORKSPACE_PRIMARY_ACCOUNT_IDENTIFIER])
 
 
-def _transactional_open_part(app_agent_id: AppAgentId, ta_id: TransactionalId) -> bytes:
-    """The open part of a Transactional account: AppAgent ID, type identifier, TA ID."""
-    _validate_u32(app_agent_id, "app_agent_id")
-    _validate_u32(ta_id, "ta_id")
+def _numbered_subaccount_open_part(workspace_id: WorkspaceId, numbered_subaccount_id: NumberedSubaccountId) -> bytes:
+    """The open part of a numbered subaccount: Workspace ID, type identifier, numbered subaccount ID."""
+    _validate_u32(workspace_id, "workspace_id")
+    _validate_u32(numbered_subaccount_id, "numbered_subaccount_id")
     return (
-        app_agent_id.to_bytes(4, byteorder="little")
-        + bytes([TRANSACTIONAL_ACCOUNT_IDENTIFIER])
-        + ta_id.to_bytes(4, byteorder="little")
+        workspace_id.to_bytes(4, byteorder="little")
+        + bytes([NUMBERED_SUBACCOUNT_IDENTIFIER])
+        + numbered_subaccount_id.to_bytes(4, byteorder="little")
     )
 
 
-def _named_open_part(app_agent_id: AppAgentId, name: AccountName) -> bytes:
-    """The open part of a Named account: AppAgent ID, type identifier, the 10 name bytes."""
-    _validate_u32(app_agent_id, "app_agent_id")
+def _named_subaccount_open_part(workspace_id: WorkspaceId, name: AccountName) -> bytes:
+    """The open part of a named subaccount: Workspace ID, type identifier, the 10 name bytes."""
+    _validate_u32(workspace_id, "workspace_id")
     _validate_account_name(name)
-    return app_agent_id.to_bytes(4, byteorder="little") + bytes([NAMED_ACCOUNT_IDENTIFIER]) + name.encode("ascii")
+    return workspace_id.to_bytes(4, byteorder="little") + bytes([NAMED_SUBACCOUNT_IDENTIFIER]) + name.encode("ascii")
 
 
 def _encode_address(open_part: bytes, ss58_format: SS58Format) -> BlockchainAddress:
@@ -703,343 +695,344 @@ def _encode_address(open_part: bytes, ss58_format: SS58Format) -> BlockchainAddr
     return ss58_encode(_account_id_from_open_part(open_part), ss58_format)
 
 
-def encode_app_agent_address(
-    app_agent_id: AppAgentId, *, ss58_format: SS58Format = SS58_FORMAT_TREVO_ASSET_HUB
+def encode_workspace_primary_address(
+    workspace_id: WorkspaceId, *, ss58_format: SS58Format = SS58_FORMAT_TREVO_ASSET_HUB
 ) -> BlockchainAddress:
     """
-    Encode an AppAgent address.
+    Encode a Workspace primary address.
 
     Args:
-        app_agent_id (AppAgentId): AppAgent ID.
+        workspace_id (WorkspaceId): Workspace ID.
         ss58_format (SS58Format, optional): SS58 format (network prefix) for the
             address. Keyword-only; defaults to SS58_FORMAT_TREVO_ASSET_HUB (5335).
 
     Returns:
-        str: Encoded AppAgent address.
+        str: Encoded Workspace primary address.
 
     Raises:
-        TypeError: If app_agent_id or ss58_format is not an int.
-        ValueError: If app_agent_id is outside [0, 4294967295], or ss58_format is
+        TypeError: If workspace_id or ss58_format is not an int.
+        ValueError: If workspace_id is outside [0, 4294967295], or ss58_format is
             not a valid SS58 format.
     """
-    return _encode_address(_app_agent_open_part(app_agent_id), ss58_format)
+    return _encode_address(_workspace_primary_open_part(workspace_id), ss58_format)
 
 
-def encode_app_agent_account_id(app_agent_id: AppAgentId) -> BlockchainAccountId:
+def encode_workspace_primary_account_id(workspace_id: WorkspaceId) -> BlockchainAccountId:
     """
-    Encode an AppAgent account id (the raw `0x` + 64 hex interchange form).
+    Encode a Workspace primary account id (the raw `0x` + 64 hex interchange form).
 
-    The account-id counterpart of `encode_app_agent_address`: it returns the raw account
+    The account-id counterpart of `encode_workspace_primary_address`: it returns the raw account
     id (which carries no SS58 format) instead of an SS58 address - the form accepted by
     `decode_account_id` and `encode_address` and exposed as the `account_id` field of a
-    decode result. Mirrors `encode_app_agent_account` of the Rust implementation.
+    decode result. Mirrors `encode_workspace_primary_account` of the Rust implementation.
 
     Args:
-        app_agent_id (AppAgentId): AppAgent ID.
+        workspace_id (WorkspaceId): Workspace ID.
 
     Returns:
         str: The account id: `0x` followed by 64 lowercase hex characters.
 
     Raises:
-        TypeError: If app_agent_id is not an int.
-        ValueError: If app_agent_id is outside [0, 4294967295].
+        TypeError: If workspace_id is not an int.
+        ValueError: If workspace_id is outside [0, 4294967295].
     """
-    return _hex_account_id(_app_agent_open_part(app_agent_id))
+    return _hex_account_id(_workspace_primary_open_part(workspace_id))
 
 
-def decode_app_agent_address(
+def decode_workspace_primary_address(
     encoded_address: BlockchainAddress, *, ss58_format: SS58Format = SS58_FORMAT_TREVO_ASSET_HUB
-) -> AppAgentId:
+) -> WorkspaceId:
     """
-    Decode an encoded AppAgent address.
+    Recover the Workspace ID from a Workspace primary SS58 address.
 
     Args:
-        encoded_address (str): Encoded AppAgent address.
+        encoded_address (str): Encoded Workspace primary address.
         ss58_format (int): SS58 format (network prefix) the address must use.
 
     Returns:
-        AppAgentId: Decoded AppAgent ID.
+        WorkspaceId: Decoded Workspace ID.
 
     Raises:
         TypeError: If the address is not a str, or ss58_format is not an int.
-        AccountTypeMismatchError: If the address is not an AppAgent address.
+        AccountTypeMismatchError: If the address is not a Workspace primary address.
         NotAnAddressError: If the input is a raw `0x` account id (use
-            `decode_app_agent_account_id`).
+            `decode_workspace_primary_account_id`).
         ValueError: If the address cannot be decoded at all.
     """
     decoding_result = decode_address(encoded_address, ss58_format=ss58_format)
 
-    if not isinstance(decoding_result, AppAgentAccountInfo):
-        raise AccountTypeMismatchError(AccountType.AppAgent, decoding_result.account_type)
+    if not isinstance(decoding_result, WorkspacePrimaryAccountInfo):
+        raise AccountTypeMismatchError(AccountType.Primary, decoding_result.account_type)
 
-    return decoding_result.app_agent_id
+    return decoding_result.workspace_id
 
 
-def decode_app_agent_account_id(account_id: BlockchainAccountId) -> AppAgentId:
+def decode_workspace_primary_account_id(account_id: BlockchainAccountId) -> WorkspaceId:
     """
-    Decode a raw AppAgent account id (the `0x` + 64 hex interchange form).
+    Recover the Workspace ID from a raw Workspace primary account ID.
 
-    The account-id counterpart of `decode_app_agent_address`, mirroring
-    `decode_app_agent_account` of the Rust implementation: it classifies the raw account
-    id (which carries no SS58 format) instead of an SS58 address.
+    The input represents the 32-byte account ID derived from the Workspace ID.
+    Mirrors `decode_workspace_primary_account` in Rust.
 
     Args:
-        account_id (str): The account id: `0x` followed by exactly 64 hex characters.
+        account_id (str): The raw account ID as `0x` followed by 64 hex characters.
 
     Returns:
-        AppAgentId: Decoded AppAgent ID.
+        WorkspaceId: Decoded Workspace ID.
 
     Raises:
         TypeError: If account_id is not a str.
-        AccountTypeMismatchError: If the account id is not an AppAgent account.
+        AccountTypeMismatchError: If the account id is not a Workspace primary account.
         ParseAccountIdError: If the input is not `0x` followed by exactly 64 hex
             characters.
     """
     decoding_result = decode_account_id(account_id)
 
-    if not isinstance(decoding_result, AppAgentAccountInfo):
-        raise AccountTypeMismatchError(AccountType.AppAgent, decoding_result.account_type)
+    if not isinstance(decoding_result, WorkspacePrimaryAccountInfo):
+        raise AccountTypeMismatchError(AccountType.Primary, decoding_result.account_type)
 
-    return decoding_result.app_agent_id
+    return decoding_result.workspace_id
 
 
-def encode_transactional_address(
+def encode_numbered_subaccount_address(
     *,
-    app_agent_id: AppAgentId,
-    ta_id: TransactionalId,
+    workspace_id: WorkspaceId,
+    numbered_subaccount_id: NumberedSubaccountId,
     ss58_format: SS58Format = SS58_FORMAT_TREVO_ASSET_HUB,
 ) -> BlockchainAddress:
     """
-    Encode a Transactional address.
+    Encode a numbered subaccount address.
 
     Args:
-        app_agent_id (AppAgentId): AppAgent ID.
-        ta_id (TransactionalId): Transactional address ID.
+        workspace_id (WorkspaceId): Workspace ID.
+        numbered_subaccount_id (NumberedSubaccountId): numbered subaccount ID.
         ss58_format (SS58Format, optional): SS58 format (network prefix) for the
             address. Keyword-only; defaults to SS58_FORMAT_TREVO_ASSET_HUB (5335).
 
     Returns:
-        str: Encoded Transactional address.
+        str: Encoded numbered subaccount address.
 
     Raises:
-        TypeError: If app_agent_id, ta_id, or ss58_format is not an int.
-        ValueError: If app_agent_id or ta_id is outside [0, 4294967295], or
+        TypeError: If workspace_id, numbered_subaccount_id, or ss58_format is not an int.
+        ValueError: If workspace_id or numbered_subaccount_id is outside [0, 4294967295], or
             ss58_format is not a valid SS58 format.
     """
-    return _encode_address(_transactional_open_part(app_agent_id, ta_id), ss58_format)
+    return _encode_address(_numbered_subaccount_open_part(workspace_id, numbered_subaccount_id), ss58_format)
 
 
-def encode_transactional_account_id(*, app_agent_id: AppAgentId, ta_id: TransactionalId) -> BlockchainAccountId:
+def encode_numbered_subaccount_account_id(
+    *, workspace_id: WorkspaceId, numbered_subaccount_id: NumberedSubaccountId
+) -> BlockchainAccountId:
     """
-    Encode a Transactional account id (the raw `0x` + 64 hex interchange form).
+    Encode the raw account ID of a numbered subaccount (the raw `0x` + 64 hex interchange form).
 
-    The account-id counterpart of `encode_transactional_address`. Mirrors
-    `encode_transactional_account` of the Rust implementation.
+    The account-id counterpart of `encode_numbered_subaccount_address`. Mirrors
+    `encode_numbered_subaccount` of the Rust implementation.
 
     Args:
-        app_agent_id (AppAgentId): AppAgent ID.
-        ta_id (TransactionalId): Transactional address ID.
+        workspace_id (WorkspaceId): Workspace ID.
+        numbered_subaccount_id (NumberedSubaccountId): numbered subaccount ID.
 
     Returns:
         str: The account id: `0x` followed by 64 lowercase hex characters.
 
     Raises:
-        TypeError: If app_agent_id or ta_id is not an int.
-        ValueError: If app_agent_id or ta_id is outside [0, 4294967295].
+        TypeError: If workspace_id or numbered_subaccount_id is not an int.
+        ValueError: If workspace_id or numbered_subaccount_id is outside [0, 4294967295].
     """
-    return _hex_account_id(_transactional_open_part(app_agent_id, ta_id))
+    return _hex_account_id(_numbered_subaccount_open_part(workspace_id, numbered_subaccount_id))
 
 
-class DecodedTransactionalAddress(NamedTuple):
-    """The identifiers embedded in a Transactional account, returned by
-    :func:`decode_transactional_address` and :func:`decode_transactional_account_id`.
+class DecodedNumberedSubaccountAddress(NamedTuple):
+    """The identifiers embedded in a numbered subaccount, returned by
+    :func:`decode_numbered_subaccount_address` and :func:`decode_numbered_subaccount_account_id`.
 
-    A :class:`typing.NamedTuple` rather than a bare ``(app_agent_id, ta_id)`` tuple, so
+    A :class:`typing.NamedTuple` rather than a bare ``(workspace_id, numbered_subaccount_id)`` tuple, so
     the two integer fields can be accessed by name and not silently transposed; it stays
     compatible with tuple unpacking and indexing. Mirrors the object the TypeScript
-    ``decodeTransactionalAddress`` / ``decodeTransactionalAccountId`` return and the Rust
-    ``TransactionalAccountIdentifiers`` struct.
+    ``decodeNumberedSubaccountAddress`` / ``decodeNumberedSubaccountAccountId`` return and the Rust
+    ``NumberedSubaccountIdentifiers`` struct.
     """
 
-    app_agent_id: AppAgentId
-    ta_id: TransactionalId
+    workspace_id: WorkspaceId
+    numbered_subaccount_id: NumberedSubaccountId
 
 
-def decode_transactional_address(
+def decode_numbered_subaccount_address(
     encoded_address: BlockchainAddress, *, ss58_format: SS58Format = SS58_FORMAT_TREVO_ASSET_HUB
-) -> DecodedTransactionalAddress:
+) -> DecodedNumberedSubaccountAddress:
     """
-    Decode an encoded Transactional address.
+    Decode an encoded numbered subaccount address.
 
     Args:
-        encoded_address (str): Encoded Transactional address.
+        encoded_address (str): Encoded numbered subaccount address.
         ss58_format (int): SS58 format (network prefix) the address must use.
 
     Returns:
-        DecodedTransactionalAddress: The decoded AppAgent ID and Transactional address ID
-            (a named tuple; unpacks as ``app_agent_id, ta_id``).
+        DecodedNumberedSubaccountAddress: The decoded Workspace ID and numbered subaccount ID
+            (a named tuple; unpacks as ``workspace_id, numbered_subaccount_id``).
 
     Raises:
         TypeError: If the address is not a str, or ss58_format is not an int.
-        AccountTypeMismatchError: If the address is not a Transactional address.
+        AccountTypeMismatchError: If the address is not a numbered subaccount address.
         NotAnAddressError: If the input is a raw `0x` account id (use
-            `decode_transactional_account_id`).
+            `decode_numbered_subaccount_account_id`).
         ValueError: If the address cannot be decoded at all.
     """
     decoding_result = decode_address(encoded_address, ss58_format=ss58_format)
 
-    if not isinstance(decoding_result, TransactionalAccountInfo):
-        raise AccountTypeMismatchError(AccountType.Transactional, decoding_result.account_type)
+    if not isinstance(decoding_result, NumberedSubaccountInfo):
+        raise AccountTypeMismatchError(AccountType.NumberedSubaccount, decoding_result.account_type)
 
-    return DecodedTransactionalAddress(decoding_result.app_agent_id, decoding_result.ta_id)
+    return DecodedNumberedSubaccountAddress(decoding_result.workspace_id, decoding_result.numbered_subaccount_id)
 
 
-def decode_transactional_account_id(account_id: BlockchainAccountId) -> DecodedTransactionalAddress:
+def decode_numbered_subaccount_account_id(account_id: BlockchainAccountId) -> DecodedNumberedSubaccountAddress:
     """
-    Decode a raw Transactional account id (the `0x` + 64 hex interchange form).
+    Decode a raw numbered subaccount id (the `0x` + 64 hex interchange form).
 
-    The account-id counterpart of `decode_transactional_address`, mirroring
-    `decode_transactional_account` of the Rust implementation.
+    The account-id counterpart of `decode_numbered_subaccount_address`, mirroring
+    `decode_numbered_subaccount` of the Rust implementation.
 
     Args:
         account_id (str): The account id: `0x` followed by exactly 64 hex characters.
 
     Returns:
-        DecodedTransactionalAddress: The decoded AppAgent ID and Transactional address ID
-            (a named tuple; unpacks as ``app_agent_id, ta_id``).
+        DecodedNumberedSubaccountAddress: The decoded Workspace ID and numbered subaccount ID
+            (a named tuple; unpacks as ``workspace_id, numbered_subaccount_id``).
 
     Raises:
         TypeError: If account_id is not a str.
-        AccountTypeMismatchError: If the account id is not a Transactional account.
+        AccountTypeMismatchError: If the account id is not a numbered subaccount.
         ParseAccountIdError: If the input is not `0x` followed by exactly 64 hex
             characters.
     """
     decoding_result = decode_account_id(account_id)
 
-    if not isinstance(decoding_result, TransactionalAccountInfo):
-        raise AccountTypeMismatchError(AccountType.Transactional, decoding_result.account_type)
+    if not isinstance(decoding_result, NumberedSubaccountInfo):
+        raise AccountTypeMismatchError(AccountType.NumberedSubaccount, decoding_result.account_type)
 
-    return DecodedTransactionalAddress(decoding_result.app_agent_id, decoding_result.ta_id)
+    return DecodedNumberedSubaccountAddress(decoding_result.workspace_id, decoding_result.numbered_subaccount_id)
 
 
-def encode_named_address(
+def encode_named_subaccount_address(
     *,
-    app_agent_id: AppAgentId,
+    workspace_id: WorkspaceId,
     account_name: AccountName,
     ss58_format: SS58Format = SS58_FORMAT_TREVO_ASSET_HUB,
 ) -> BlockchainAddress:
     """
-    Encode a Named address.
+    Encode a named subaccount address.
 
     Args:
-        app_agent_id (AppAgentId): AppAgent ID.
+        workspace_id (WorkspaceId): Workspace ID.
         account_name (AccountName): Account name.
         ss58_format (SS58Format, optional): SS58 format (network prefix) for the
             address. Keyword-only; defaults to SS58_FORMAT_TREVO_ASSET_HUB (5335).
 
     Returns:
-        str: Encoded Named address.
+        str: Encoded named subaccount address.
 
     Raises:
-        TypeError: If app_agent_id or ss58_format is not an int, or account_name is not a str.
+        TypeError: If workspace_id or ss58_format is not an int, or account_name is not a str.
         AccountNameError: If the name has a wrong length or contains invalid characters.
-        ValueError: If app_agent_id is outside [0, 4294967295], or ss58_format is not
+        ValueError: If workspace_id is outside [0, 4294967295], or ss58_format is not
             a valid SS58 format.
     """
-    return _encode_address(_named_open_part(app_agent_id, account_name), ss58_format)
+    return _encode_address(_named_subaccount_open_part(workspace_id, account_name), ss58_format)
 
 
-def encode_named_account_id(*, app_agent_id: AppAgentId, account_name: AccountName) -> BlockchainAccountId:
+def encode_named_subaccount_account_id(*, workspace_id: WorkspaceId, account_name: AccountName) -> BlockchainAccountId:
     """
-    Encode a Named account id (the raw `0x` + 64 hex interchange form).
+    Encode the raw account ID of a named subaccount (the raw `0x` + 64 hex interchange form).
 
-    The account-id counterpart of `encode_named_address`. Mirrors `encode_named_account`
+    The account-id counterpart of `encode_named_subaccount_address`. Mirrors `encode_named_subaccount`
     of the Rust implementation.
 
     Args:
-        app_agent_id (AppAgentId): AppAgent ID.
+        workspace_id (WorkspaceId): Workspace ID.
         account_name (AccountName): Account name.
 
     Returns:
         str: The account id: `0x` followed by 64 lowercase hex characters.
 
     Raises:
-        TypeError: If app_agent_id is not an int, or account_name is not a str.
+        TypeError: If workspace_id is not an int, or account_name is not a str.
         AccountNameError: If the name has a wrong length or contains invalid characters.
-        ValueError: If app_agent_id is outside [0, 4294967295].
+        ValueError: If workspace_id is outside [0, 4294967295].
     """
-    return _hex_account_id(_named_open_part(app_agent_id, account_name))
+    return _hex_account_id(_named_subaccount_open_part(workspace_id, account_name))
 
 
-class DecodedNamedAddress(NamedTuple):
-    """The identifiers embedded in a Named account, returned by
-    :func:`decode_named_address` and :func:`decode_named_account_id`.
+class DecodedNamedSubaccountAddress(NamedTuple):
+    """The identifiers embedded in a named subaccount, returned by
+    :func:`decode_named_subaccount_address` and :func:`decode_named_subaccount_account_id`.
 
-    A :class:`typing.NamedTuple` rather than a bare ``(app_agent_id, account_name)``
+    A :class:`typing.NamedTuple` rather than a bare ``(workspace_id, account_name)``
     tuple; stays compatible with tuple unpacking and indexing. Mirrors the object the
-    TypeScript ``decodeNamedAddress`` / ``decodeNamedAccountId`` return and the Rust
-    ``NamedAccountIdentifiers`` struct.
+    TypeScript ``decodeNamedSubaccountAddress`` / ``decodeNamedSubaccountAccountId`` return and the Rust
+    ``NamedSubaccountIdentifiers`` struct.
     """
 
-    app_agent_id: AppAgentId
+    workspace_id: WorkspaceId
     account_name: AccountName
 
 
-def decode_named_address(
+def decode_named_subaccount_address(
     encoded_address: BlockchainAddress, *, ss58_format: SS58Format = SS58_FORMAT_TREVO_ASSET_HUB
-) -> DecodedNamedAddress:
+) -> DecodedNamedSubaccountAddress:
     """
-    Decode an encoded Named address.
+    Decode an encoded named subaccount address.
 
     Args:
-        encoded_address (str): Encoded Named address.
+        encoded_address (str): Encoded named subaccount address.
         ss58_format (int): SS58 format (network prefix) the address must use.
 
     Returns:
-        DecodedNamedAddress: The decoded AppAgent ID and account name (a named tuple;
-            unpacks as ``app_agent_id, account_name``).
+        DecodedNamedSubaccountAddress: The decoded Workspace ID and account name (a named tuple;
+            unpacks as ``workspace_id, account_name``).
 
     Raises:
         TypeError: If the address is not a str, or ss58_format is not an int.
-        AccountTypeMismatchError: If the address is not a Named address.
+        AccountTypeMismatchError: If the address is not a named subaccount address.
         NotAnAddressError: If the input is a raw `0x` account id (use
-            `decode_named_account_id`).
+            `decode_named_subaccount_account_id`).
         ValueError: If the address cannot be decoded at all.
     """
     decoding_result = decode_address(encoded_address, ss58_format=ss58_format)
 
-    if not isinstance(decoding_result, NamedAccountInfo):
-        raise AccountTypeMismatchError(AccountType.Named, decoding_result.account_type)
+    if not isinstance(decoding_result, NamedSubaccountInfo):
+        raise AccountTypeMismatchError(AccountType.NamedSubaccount, decoding_result.account_type)
 
-    return DecodedNamedAddress(decoding_result.app_agent_id, decoding_result.account_name)
+    return DecodedNamedSubaccountAddress(decoding_result.workspace_id, decoding_result.account_name)
 
 
-def decode_named_account_id(account_id: BlockchainAccountId) -> DecodedNamedAddress:
+def decode_named_subaccount_account_id(account_id: BlockchainAccountId) -> DecodedNamedSubaccountAddress:
     """
-    Decode a raw Named account id (the `0x` + 64 hex interchange form).
+    Decode the raw account ID of a named subaccount (the `0x` + 64 hex interchange form).
 
-    The account-id counterpart of `decode_named_address`, mirroring
-    `decode_named_account` of the Rust implementation.
+    The account-id counterpart of `decode_named_subaccount_address`, mirroring
+    `decode_named_subaccount` of the Rust implementation.
 
     Args:
         account_id (str): The account id: `0x` followed by exactly 64 hex characters.
 
     Returns:
-        DecodedNamedAddress: The decoded AppAgent ID and account name (a named tuple;
-            unpacks as ``app_agent_id, account_name``).
+        DecodedNamedSubaccountAddress: The decoded Workspace ID and account name (a named tuple;
+            unpacks as ``workspace_id, account_name``).
 
     Raises:
         TypeError: If account_id is not a str.
-        AccountTypeMismatchError: If the account id is not a Named account.
+        AccountTypeMismatchError: If the account id is not a named subaccount.
         ParseAccountIdError: If the input is not `0x` followed by exactly 64 hex
             characters.
     """
     decoding_result = decode_account_id(account_id)
 
-    if not isinstance(decoding_result, NamedAccountInfo):
-        raise AccountTypeMismatchError(AccountType.Named, decoding_result.account_type)
+    if not isinstance(decoding_result, NamedSubaccountInfo):
+        raise AccountTypeMismatchError(AccountType.NamedSubaccount, decoding_result.account_type)
 
-    return DecodedNamedAddress(decoding_result.app_agent_id, decoding_result.account_name)
+    return DecodedNamedSubaccountAddress(decoding_result.workspace_id, decoding_result.account_name)
 
 
 def _decode_ss58_account_id_bytes(blockchain_address: BlockchainAddress, ss58_format: SS58Format) -> bytes:
@@ -1259,64 +1252,66 @@ def _classify_account_id(
     # Read the byte that encodes type of the address
     account_type_byte = account_id_bytes[4]
 
-    if account_type_byte == APP_AGENT_ACCOUNT_IDENTIFIER:
+    if account_type_byte == WORKSPACE_PRIMARY_ACCOUNT_IDENTIFIER:
         # Verify checksum
         open_part_size = 5
         open_part = account_id_bytes[:open_part_size]
         checksum = account_id_bytes[open_part_size:]
         checksum_calculated = _blake2_256(open_part)[open_part_size:]
         if checksum == checksum_calculated:
-            # Extract and decode app_agent_id
-            app_agent_id_bytes = account_id_bytes[:4]
-            app_agent_id = AppAgentId(int.from_bytes(app_agent_id_bytes, byteorder="little"))
+            # Extract and decode workspace_id
+            workspace_id_bytes = account_id_bytes[:4]
+            workspace_id = WorkspaceId(int.from_bytes(workspace_id_bytes, byteorder="little"))
 
-            return AppAgentAccountInfo(
+            return WorkspacePrimaryAccountInfo(
                 address=blockchain_address,
                 account_id=account_id,
-                app_agent_id=app_agent_id,
+                workspace_id=workspace_id,
             )
 
-    if account_type_byte == TRANSACTIONAL_ACCOUNT_IDENTIFIER:
+    if account_type_byte == NUMBERED_SUBACCOUNT_IDENTIFIER:
         # Verify checksum
         open_part_size = 9
         open_part = account_id_bytes[:open_part_size]
         checksum = account_id_bytes[open_part_size:]
         checksum_calculated = _blake2_256(open_part)[open_part_size:]
         if checksum == checksum_calculated:
-            # Extract and decode app_agent_id and ta_id
-            app_agent_id_bytes = account_id_bytes[:4]
-            ta_id_bytes = account_id_bytes[5:9]
-            app_agent_id = AppAgentId(int.from_bytes(app_agent_id_bytes, byteorder="little"))
-            ta_id = TransactionalId(int.from_bytes(ta_id_bytes, byteorder="little"))
-
-            return TransactionalAccountInfo(
-                address=blockchain_address,
-                account_id=account_id,
-                app_agent_id=app_agent_id,
-                ta_id=ta_id,
+            # Extract and decode workspace_id and numbered_subaccount_id
+            workspace_id_bytes = account_id_bytes[:4]
+            numbered_subaccount_id_bytes = account_id_bytes[5:9]
+            workspace_id = WorkspaceId(int.from_bytes(workspace_id_bytes, byteorder="little"))
+            numbered_subaccount_id = NumberedSubaccountId(
+                int.from_bytes(numbered_subaccount_id_bytes, byteorder="little")
             )
 
-    if account_type_byte == NAMED_ACCOUNT_IDENTIFIER:
+            return NumberedSubaccountInfo(
+                address=blockchain_address,
+                account_id=account_id,
+                workspace_id=workspace_id,
+                numbered_subaccount_id=numbered_subaccount_id,
+            )
+
+    if account_type_byte == NAMED_SUBACCOUNT_IDENTIFIER:
         # Verify checksum
         open_part_size = 15
         open_part = account_id_bytes[:open_part_size]
         checksum = account_id_bytes[open_part_size:]
         checksum_calculated = _blake2_256(open_part)[open_part_size:]
         if checksum == checksum_calculated:
-            # Extract and decode app_agent_id and account_name.
+            # Extract and decode workspace_id and account_name.
             # The name bytes must additionally pass charset validation: an address with a
             # valid checksum over invalid name bytes is classified as Regular, in line with
             # the Rust implementation.
-            app_agent_id_bytes = account_id_bytes[:4]
+            workspace_id_bytes = account_id_bytes[:4]
             name_bytes = account_id_bytes[5:15]
-            app_agent_id = AppAgentId(int.from_bytes(app_agent_id_bytes, byteorder="little"))
+            workspace_id = WorkspaceId(int.from_bytes(workspace_id_bytes, byteorder="little"))
             account_name = _decode_account_name(name_bytes)
 
             if account_name is not None:
-                return NamedAccountInfo(
+                return NamedSubaccountInfo(
                     address=blockchain_address,
                     account_id=account_id,
-                    app_agent_id=app_agent_id,
+                    workspace_id=workspace_id,
                     account_name=account_name,
                 )
 
@@ -1330,8 +1325,8 @@ def is_keyless_address(
     blockchain_address: BlockchainAddress, *, ss58_format: SS58Format = SS58_FORMAT_TREVO_ASSET_HUB
 ) -> bool:
     """
-    Returns True if the address passes the keyless checksum verification (AppAgent,
-    Transactional, or Named), False for any other (Regular) address - including a Named
+    Returns True if the address passes the keyless checksum verification (Primary,
+    NumberedSubaccount, or NamedSubaccount), False for any other (Regular) address - including a NamedSubaccount
     layout whose checksum is valid but whose name bytes fail charset validation.
 
     Mirrors `is_keyless_account` of the Rust implementation. Accepts SS58 addresses
@@ -1356,8 +1351,8 @@ def is_keyless_address(
 
 def is_keyless_account_id(account_id: BlockchainAccountId) -> bool:
     """
-    Returns True if the raw account id passes the keyless checksum verification (AppAgent,
-    Transactional, or Named), False for a Regular account id - including a Named layout
+    Returns True if the raw account id passes the keyless checksum verification (Primary,
+    NumberedSubaccount, or NamedSubaccount), False for a Regular account id - including a NamedSubaccount layout
     whose checksum is valid but whose name bytes fail charset validation.
 
     The account-id counterpart of `is_keyless_address`: it classifies the raw `0x` + 64

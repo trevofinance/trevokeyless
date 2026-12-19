@@ -1,16 +1,16 @@
 {
   "name": "@trevofinance/trevokeyless",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "license": "Apache-2.0",
-  "description": "Encoding, decoding, and classification of Trevo keyless addresses: application agent, transactional, and named.",
+  "description": "Encoding, decoding, and classification of Trevo keyless addresses: Workspace primary accounts, numbered subaccounts, and named subaccounts.",
   "homepage": "https://trevo.finance",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/trevo-finance/trevokeyless.git",
+    "url": "git+https://github.com/trevofinance/trevokeyless.git",
     "directory": "keyless-ts"
   },
   "bugs": {
-    "url": "https://github.com/trevo-finance/trevokeyless/issues"
+    "url": "https://github.com/trevofinance/trevokeyless/issues"
   },
   "keywords": [
     "trevo",
@@ -76,6 +76,8 @@
     "prepublishOnly": "npm run build && npm run check-platform-resolvers"
   },
   "devDependencies": {
+    "@babel/core": "7.29.7",
+    "@babel/plugin-transform-classes": "7.29.7",
     "@eslint/js": "^10.0.1",
     "@types/jest": "^30.0.0",
     "esbuild": "^0.28.1",
@@ -97,6 +99,8 @@
     "jest-util": "^30.0.0",
     "js-yaml": "^4.1.1",
     "picomatch@^2": "2.3.2",
-    "picomatch@^4": "4.0.5"
+    "picomatch@^4": "4.0.5",
+    "glob": "^14.0.6",
+    "minimatch": "^11.0.8"
   }
 }

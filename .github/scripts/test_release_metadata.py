@@ -139,6 +139,50 @@ class TestNodeMatrixFloor(unittest.TestCase):
             )
 
 
+class TestReleaseRepository(unittest.TestCase):
+    def test_rejects_coordinated_repository_drift_on_release_tags(self) -> None:
+        # Simulate a checkout whose manifests all agree with the same stale constant.
+        repository = "trevofinance/trevokeyless"
+        canonical = f"https://github.com/{repository}"
+        stale = "https://github.com/previous-owner/trevokeyless"
+        root = Path(RELEASE_METADATA.ROOT)
+
+        def stale_read(path: str) -> str:
+            return (root / path).read_text(encoding="utf8").replace(canonical, stale)
+
+        version = RELEASE_METADATA.version_assignment("keyless-rust/Cargo.toml")
+        for package in ("rust", "python", "ts"):
+            with (
+                self.subTest(package=package),
+                mock.patch.object(RELEASE_METADATA, "REPOSITORY", stale),
+                mock.patch.object(RELEASE_METADATA, "read", side_effect=stale_read),
+                mock.patch.object(RELEASE_METADATA, "assert_conformance_fixture_fresh"),
+                mock.patch.dict(
+                    "os.environ",
+                    {
+                        "GITHUB_REPOSITORY": repository,
+                        "GITHUB_REF_TYPE": "tag",
+                        "GITHUB_REF_NAME": f"{package}-v{version}",
+                    },
+                    clear=True,
+                ),
+                self.assertRaisesRegex(AssertionError, "disagrees with repository metadata"),
+            ):
+                RELEASE_METADATA.verify()
+
+    def test_allows_ordinary_checks_in_a_fork(self) -> None:
+        with (
+            mock.patch.object(RELEASE_METADATA, "assert_conformance_fixture_fresh"),
+            mock.patch.dict(
+                "os.environ",
+                {"GITHUB_REPOSITORY": "someone/trevokeyless", "GITHUB_REF_TYPE": "branch", "GITHUB_REF_NAME": "main"},
+                clear=True,
+            ),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            RELEASE_METADATA.verify()
+
+
 class TestRustSyncPoints(unittest.TestCase):
     """The committed tree must already agree, and `--set` must move every declaration."""
 

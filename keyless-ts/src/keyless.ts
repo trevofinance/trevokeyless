@@ -18,9 +18,9 @@ import {
  * the numeric values of the matching `AccountType` variants and carry the same names as
  * the Rust constants.
  */
-const APP_AGENT_ACCOUNT_IDENTIFIER = 1;
-const TRANSACTIONAL_ACCOUNT_IDENTIFIER = 2;
-const NAMED_ACCOUNT_IDENTIFIER = 3;
+const WORKSPACE_PRIMARY_ACCOUNT_IDENTIFIER = 1;
+const NUMBERED_SUBACCOUNT_IDENTIFIER = 2;
+const NAMED_SUBACCOUNT_IDENTIFIER = 3;
 
 /** Length of an account name, in UTF-8 bytes (the Rust `ACCOUNT_NAME_LENGTH`). */
 const ACCOUNT_NAME_LENGTH = 10;
@@ -29,7 +29,7 @@ const ACCOUNT_NAME_ALLOWED_CHARS = /^[0-9a-zA-Z\-#]+$/;
 
 // A 256-entry byte -> allowed lookup, derived once from ACCOUNT_NAME_ALLOWED_CHARS so the
 // two cannot drift. isValidAccountNameBytes indexes it per byte instead of allocating a
-// String.fromCharCode and running the regex ten times on every Named-account decode (the
+// String.fromCharCode and running the regex ten times on every NamedSubaccount-account decode (the
 // hot path for classifying chain state), mirroring the byte table used by Rust/Python.
 const ACCOUNT_NAME_ALLOWED_BYTES: Uint8Array = (() => {
   const table = new Uint8Array(256);
@@ -59,26 +59,26 @@ const U32_MAX = 4294967295;
 // practically unforgeable: the property never exists at runtime, and no real object shape
 // carries a "@trevofinance/trevokeyless.*" property by accident.
 
-/** A validated u32 App Agent identifier, distinct from `TransactionalId` to prevent transposition. */
-type AppAgentId = number & {
-  readonly ["@trevofinance/trevokeyless.AppAgentId"]: true;
+/** A validated u32 Workspace identifier, distinct from `NumberedSubaccountId` to prevent transposition. */
+type WorkspaceId = number & {
+  readonly ["@trevofinance/trevokeyless.WorkspaceId"]: true;
 };
 
-/** A validated u32 Transactional identifier, distinct from `AppAgentId` to prevent transposition. */
-type TransactionalId = number & {
-  readonly ["@trevofinance/trevokeyless.TransactionalId"]: true;
+/** A validated u32 NumberedSubaccount identifier, distinct from `WorkspaceId` to prevent transposition. */
+type NumberedSubaccountId = number & {
+  readonly ["@trevofinance/trevokeyless.NumberedSubaccountId"]: true;
 };
 
 /**
- * A validated Named account name: exactly 10 UTF-8 bytes from `0-9 a-z A-Z - #`.
+ * A validated named subaccount name: exactly 10 UTF-8 bytes from `0-9 a-z A-Z - #`.
  *
- * Branded for the same reason `AppAgentId` is: an invalid name fails at the point of
+ * Branded for the same reason `WorkspaceId` is: an invalid name fails at the point of
  * construction, where the caller can see it, rather than inside an encoder. Build one with
  * `accountName()`. The counterpart of the Rust `AccountName` newtype and the Python
  * `AccountName` class.
  *
  * Names are case-sensitive, exact byte strings: `Treasury-1` and `treasury-1` are two different
- * accounts of the same App Agent. Never case-fold or trim a name.
+ * accounts of the same Workspace. Never case-fold or trim a name.
  */
 type AccountName = string & {
   readonly ["@trevofinance/trevokeyless.AccountName"]: true;
@@ -112,24 +112,19 @@ type Ss58Format = number;
  */
 const AccountType = Object.freeze({
   Regular: 0,
-  AppAgent: 1,
-  Transactional: 2,
-  Named: 3,
+  Primary: 1,
+  NumberedSubaccount: 2,
+  NamedSubaccount: 3,
 } as const);
 type AccountType = (typeof AccountType)[keyof typeof AccountType];
 
 /** Name of each `AccountType` value, for error messages. */
 const ACCOUNT_TYPE_NAMES: Record<AccountType, keyof typeof AccountType> = {
   [AccountType.Regular]: "Regular",
-  [AccountType.AppAgent]: "AppAgent",
-  [AccountType.Transactional]: "Transactional",
-  [AccountType.Named]: "Named",
+  [AccountType.Primary]: "Primary",
+  [AccountType.NumberedSubaccount]: "NumberedSubaccount",
+  [AccountType.NamedSubaccount]: "NamedSubaccount",
 };
-
-/** The indefinite article for an account type name ("an" before AppAgent). */
-function accountTypeArticle(type: AccountType): string {
-  return type === AccountType.AppAgent ? "an" : "a";
-}
 
 /**
  * Thrown by the typed decode functions when the address is of a different type.
@@ -145,7 +140,7 @@ class AccountTypeMismatchError extends Error {
 
   constructor(expected: AccountType, found: AccountType) {
     super(
-      `Provided address is not ${accountTypeArticle(expected)} ${ACCOUNT_TYPE_NAMES[expected]} address but is ${accountTypeArticle(found)} ${ACCOUNT_TYPE_NAMES[found]} address`,
+      `Provided address is not a ${ACCOUNT_TYPE_NAMES[expected]} address but is a ${ACCOUNT_TYPE_NAMES[found]} address`,
     );
     this.name = "AccountTypeMismatchError";
     this.expected = expected;
@@ -184,7 +179,7 @@ class NotAnAddressError extends Error {
 
 type AccountNameErrorKind = "InvalidLength" | "InvalidCharacter";
 
-/** Thrown when a Named account name violates the shared wire contract. */
+/** Thrown when a named subaccount name violates the shared wire contract. */
 class AccountNameError extends Error {
   readonly kind: AccountNameErrorKind;
 
@@ -240,29 +235,29 @@ interface RegularAccountInfo<
   readonly accountType: typeof AccountType.Regular;
 }
 
-/** Decoded identity of an AppAgent account. */
-interface AppAgentAccountInfo<
+/** Decoded identity of a Workspace primary account. */
+interface WorkspacePrimaryAccountInfo<
   Address extends string | null = string | null,
 > extends AccountInfoBase<Address> {
-  readonly accountType: typeof AccountType.AppAgent;
-  readonly appAgentId: AppAgentId;
+  readonly accountType: typeof AccountType.Primary;
+  readonly workspaceId: WorkspaceId;
 }
 
-/** Decoded identity of a Transactional account. */
-interface TransactionalAccountInfo<
+/** Decoded identity of a numbered subaccount. */
+interface NumberedSubaccountInfo<
   Address extends string | null = string | null,
 > extends AccountInfoBase<Address> {
-  readonly accountType: typeof AccountType.Transactional;
-  readonly appAgentId: AppAgentId;
-  readonly taId: TransactionalId;
+  readonly accountType: typeof AccountType.NumberedSubaccount;
+  readonly workspaceId: WorkspaceId;
+  readonly numberedSubaccountId: NumberedSubaccountId;
 }
 
-/** Decoded identity of a Named account. */
-interface NamedAccountInfo<
+/** Decoded identity of a named subaccount. */
+interface NamedSubaccountInfo<
   Address extends string | null = string | null,
 > extends AccountInfoBase<Address> {
-  readonly accountType: typeof AccountType.Named;
-  readonly appAgentId: AppAgentId;
+  readonly accountType: typeof AccountType.NamedSubaccount;
+  readonly workspaceId: WorkspaceId;
   readonly accountName: AccountName;
 }
 
@@ -278,9 +273,9 @@ interface NamedAccountInfo<
  */
 type BlockchainAccountInfo<Address extends string | null = string | null> =
   | RegularAccountInfo<Address>
-  | AppAgentAccountInfo<Address>
-  | TransactionalAccountInfo<Address>
-  | NamedAccountInfo<Address>;
+  | WorkspacePrimaryAccountInfo<Address>
+  | NumberedSubaccountInfo<Address>
+  | NamedSubaccountInfo<Address>;
 
 /**
  * Renders a rejected parameter for an error message: numbers verbatim (including NaN
@@ -313,7 +308,7 @@ function describeRejectedValue(value: unknown): string {
  *
  * The option-object entry points destructure their argument, so a JavaScript caller passing
  * `null`, a number, or nothing at all would otherwise get a raw
- * "Cannot destructure property 'appAgentId' of 'object null' as it is null" — the one misuse
+ * "Cannot destructure property 'workspaceId' of 'object null' as it is null" — the one misuse
  * in this API that escapes the curated messages every other rejected argument produces.
  */
 function validateOptions(
@@ -378,20 +373,20 @@ function u32ToLeBytes(value: number, label: string): Uint8Array {
   return bytes;
 }
 
-/** Validates and brands a numeric App Agent identifier. */
-function appAgentId(value: number): AppAgentId {
-  validateU32(value, "appAgentId");
-  return value as AppAgentId;
+/** Validates and brands a numeric Workspace identifier. */
+function workspaceId(value: number): WorkspaceId {
+  validateU32(value, "workspaceId");
+  return value as WorkspaceId;
 }
 
-/** Validates and brands a numeric Transactional identifier. */
-function transactionalId(value: number): TransactionalId {
-  validateU32(value, "taId");
-  return value as TransactionalId;
+/** Validates and brands a numeric NumberedSubaccount identifier. */
+function numberedSubaccountId(value: number): NumberedSubaccountId {
+  validateU32(value, "numberedSubaccountId");
+  return value as NumberedSubaccountId;
 }
 
 /**
- * Validates and brands a Named account name.
+ * Validates and brands a named subaccount name.
  *
  * @throws {TypeError} if the value is not a string.
  * @throws {AccountNameError} if it is not 10 UTF-8 bytes long (`kind: "InvalidLength"`) or
@@ -403,18 +398,18 @@ function accountName(value: string): AccountName {
 }
 
 /**
- * Non-throwing counterpart of `appAgentId`: narrows to `AppAgentId` when the value is a
- * valid u32 App Agent identifier (an integer in [0, 4294967295]).
+ * Non-throwing counterpart of `workspaceId`: narrows to `WorkspaceId` when the value is a
+ * valid u32 Workspace identifier (an integer in [0, 4294967295]).
  */
-function isAppAgentId(value: unknown): value is AppAgentId {
+function isWorkspaceId(value: unknown): value is WorkspaceId {
   return typeof value === "number" && isValidU32(value);
 }
 
 /**
- * Non-throwing counterpart of `transactionalId`: narrows to `TransactionalId` when the
- * value is a valid u32 Transactional identifier (an integer in [0, 4294967295]).
+ * Non-throwing counterpart of `numberedSubaccountId`: narrows to `NumberedSubaccountId` when the
+ * value is a valid u32 NumberedSubaccount identifier (an integer in [0, 4294967295]).
  */
-function isTransactionalId(value: unknown): value is TransactionalId {
+function isNumberedSubaccountId(value: unknown): value is NumberedSubaccountId {
   return typeof value === "number" && isValidU32(value);
 }
 
@@ -526,7 +521,7 @@ function validateAccountName(name: string): void {
   // Fast-reject on the UTF-16 unit count before walking the string: every unit encodes
   // to at least one UTF-8 byte, so a name longer than ACCOUNT_NAME_LENGTH units cannot
   // be ACCOUNT_NAME_LENGTH bytes. Without this, a caller-supplied name (the natural
-  // input of encodeNamedAddress) was scanned in full — a linear amplification vector,
+  // input of encodeNamedSubaccountAddress) was scanned in full — a linear amplification vector,
   // and the one entry point that did not bound its input up front. The Python
   // implementation applies the same short-circuit; the classification is unchanged.
   if (
@@ -547,7 +542,7 @@ function validateAccountName(name: string): void {
  * Anyone can construct an account id that carries a valid checksum over arbitrary name
  * bytes (no private key is needed), so the name bytes must be validated during decoding.
  *
- * @param {Uint8Array} nameBytes - The raw name bytes of a Named address.
+ * @param {Uint8Array} nameBytes - The raw name bytes of a named subaccount address.
  * @returns {boolean} - True if the bytes are a valid account name.
  */
 function isValidAccountNameBytes(nameBytes: Uint8Array): boolean {
@@ -619,189 +614,211 @@ function encodeKeylessAccount(
   return ss58Encode(accountIdFromOpenPart(openPart), ss58Format);
 }
 
-/** The open part of an AppAgent account: AppAgent ID (LE) + the type identifier. */
-function appAgentOpenPart(appAgentId: AppAgentId): Uint8Array {
+/** The open part of a Workspace primary account: Workspace ID (LE) + the type identifier. */
+function workspacePrimaryOpenPart(workspaceId: WorkspaceId): Uint8Array {
   return concatBytes(
-    u32ToLeBytes(appAgentId, "appAgentId"),
-    Uint8Array.of(APP_AGENT_ACCOUNT_IDENTIFIER),
+    u32ToLeBytes(workspaceId, "workspaceId"),
+    Uint8Array.of(WORKSPACE_PRIMARY_ACCOUNT_IDENTIFIER),
   );
 }
 
-/** The open part of a Transactional account: AppAgent ID, type identifier, TA ID. */
-function transactionalOpenPart(
-  appAgentId: AppAgentId,
-  taId: TransactionalId,
+/** The open part of a numbered subaccount: Workspace ID, type identifier, numbered subaccount ID. */
+function numberedSubaccountOpenPart(
+  workspaceId: WorkspaceId,
+  numberedSubaccountId: NumberedSubaccountId,
 ): Uint8Array {
   return concatBytes(
-    u32ToLeBytes(appAgentId, "appAgentId"),
-    Uint8Array.of(TRANSACTIONAL_ACCOUNT_IDENTIFIER),
-    u32ToLeBytes(taId, "taId"),
+    u32ToLeBytes(workspaceId, "workspaceId"),
+    Uint8Array.of(NUMBERED_SUBACCOUNT_IDENTIFIER),
+    u32ToLeBytes(numberedSubaccountId, "numberedSubaccountId"),
   );
 }
 
-/** The open part of a Named account: AppAgent ID, type identifier, the 10 name bytes. */
-function namedOpenPart(appAgentId: AppAgentId, name: string): Uint8Array {
-  // appAgentId is validated before the name, matching the Python implementation: when
+/** The open part of a named subaccount: Workspace ID, type identifier, the 10 name bytes. */
+function namedSubaccountOpenPart(
+  workspaceId: WorkspaceId,
+  name: string,
+): Uint8Array {
+  // workspaceId is validated before the name, matching the Python implementation: when
   // both arguments are invalid, the offending id is reported first, in declaration order.
-  const appAgentIdBytes = u32ToLeBytes(appAgentId, "appAgentId");
+  const workspaceIdBytes = u32ToLeBytes(workspaceId, "workspaceId");
   validateAccountName(name);
   // The name is validated ASCII, so the char codes are exactly the encoded bytes.
   const nameBytes = Uint8Array.from(name, (c) => c.charCodeAt(0));
   return concatBytes(
-    appAgentIdBytes,
-    Uint8Array.of(NAMED_ACCOUNT_IDENTIFIER),
+    workspaceIdBytes,
+    Uint8Array.of(NAMED_SUBACCOUNT_IDENTIFIER),
     nameBytes,
   );
 }
 
-/** The branded App Agent id, and the optional SS58 format of the resulting address. */
-interface AppAgentAddressOptions {
-  appAgentId: AppAgentId;
+/** The branded Workspace ID, and the optional SS58 format of the resulting address. */
+interface WorkspacePrimaryAddressOptions {
+  workspaceId: WorkspaceId;
   ss58Format?: number;
 }
 
 /**
- * Encodes an App Agent root address.
+ * Encodes a Workspace primary address.
  *
- * @param {AppAgentAddressOptions} options - The branded App Agent id and optional format.
- * @returns {string} - The encoded App Agent address.
+ * @param {WorkspacePrimaryAddressOptions} options - The branded Workspace ID and optional format.
+ * @returns {string} - The encoded Workspace address.
  * @throws {TypeError} - Thrown if `options` is not an options object.
- * @throws {RangeError} - Thrown if appAgentId is not an integer in [0, 4294967295], or
+ * @throws {RangeError} - Thrown if workspaceId is not an integer in [0, 4294967295], or
  *   ss58Format is not an integer in [0, 16383] or is reserved (46, 47).
  */
-function encodeAppAgentAddress(options: AppAgentAddressOptions): string {
-  validateOptions(options, "options");
-  const { appAgentId, ss58Format = SS58_FORMAT_TREVO_ASSET_HUB } = options;
-  return encodeKeylessAccount(appAgentOpenPart(appAgentId), ss58Format);
-}
-
-/** The branded identifier that defines an App Agent root account. */
-type AppAgentAccountIdentifiers = Omit<AppAgentAddressOptions, "ss58Format">;
-
-/**
- * Encodes an AppAgent account id (the raw `0x` + 64 hex interchange form).
- *
- * The account-id counterpart of `encodeAppAgentAddress`: it returns the raw account id
- * (which carries no SS58 format) instead of an SS58 address — the form accepted by
- * `decodeAccountId` and `encodeAddress` and exposed as the `accountId` field of a decode
- * result. Mirrors `encode_app_agent_account` of the Rust implementation.
- *
- * @param {AppAgentAccountIdentifiers} options - The branded App Agent id.
- * @returns {string} - The account id: `0x` followed by 64 lowercase hex characters.
- * @throws {TypeError} - Thrown if `options` is not an options object.
- * @throws {RangeError} - Thrown if appAgentId is not an integer in [0, 4294967295].
- */
-function encodeAppAgentAccountId(options: AppAgentAccountIdentifiers): string {
-  validateOptions(options, "options");
-  const { appAgentId } = options;
-  return hexAccountId(appAgentOpenPart(appAgentId));
-}
-
-/** The branded identifiers, and the optional SS58 format of the resulting address. */
-interface TransactionalAddressOptions {
-  appAgentId: AppAgentId;
-  taId: TransactionalId;
-  ss58Format?: number;
-}
-
-/**
- * Encodes a Transactional address.
- *
- * @param {TransactionalAddressOptions} options - The branded identifiers and optional format.
- * @returns {string} - The encoded Transactional address.
- * @throws {TypeError} - Thrown if `options` is not an options object.
- * @throws {RangeError} - Thrown if appAgentId or taId is not an integer in [0, 4294967295],
- *   or ss58Format is not an integer in [0, 16383] or is reserved (46, 47).
- */
-function encodeTransactionalAddress(
-  options: TransactionalAddressOptions,
+function encodeWorkspacePrimaryAddress(
+  options: WorkspacePrimaryAddressOptions,
 ): string {
   validateOptions(options, "options");
-  const {
-    appAgentId,
-    taId,
-    ss58Format = SS58_FORMAT_TREVO_ASSET_HUB,
-  } = options;
+  const { workspaceId, ss58Format = SS58_FORMAT_TREVO_ASSET_HUB } = options;
   return encodeKeylessAccount(
-    transactionalOpenPart(appAgentId, taId),
+    workspacePrimaryOpenPart(workspaceId),
     ss58Format,
   );
 }
 
-/** The branded identifiers that define a Transactional account. */
-type TransactionalAccountIdentifiers = Omit<
-  TransactionalAddressOptions,
+/** The branded identifier that defines a Workspace primary account. */
+type WorkspacePrimaryAccountIdentifiers = Omit<
+  WorkspacePrimaryAddressOptions,
   "ss58Format"
 >;
 
 /**
- * Encodes a Transactional account id (the raw `0x` + 64 hex interchange form).
+ * Encodes a Workspace primary account id (the raw `0x` + 64 hex interchange form).
  *
- * The account-id counterpart of `encodeTransactionalAddress`. Mirrors
- * `encode_transactional_account` of the Rust implementation.
+ * The account-id counterpart of `encodeWorkspacePrimaryAddress`: it returns the raw account id
+ * (which carries no SS58 format) instead of an SS58 address — the form accepted by
+ * `decodeAccountId` and `encodeAddress` and exposed as the `accountId` field of a decode
+ * result. Mirrors `encode_workspace_primary_account` of the Rust implementation.
  *
- * @param {TransactionalAccountIdentifiers} options - The branded account identifiers.
+ * @param {WorkspacePrimaryAccountIdentifiers} options - The branded Workspace ID.
  * @returns {string} - The account id: `0x` followed by 64 lowercase hex characters.
  * @throws {TypeError} - Thrown if `options` is not an options object.
- * @throws {RangeError} - Thrown if appAgentId or taId is not an integer in [0, 4294967295].
+ * @throws {RangeError} - Thrown if workspaceId is not an integer in [0, 4294967295].
  */
-function encodeTransactionalAccountId(
-  options: TransactionalAccountIdentifiers,
+function encodeWorkspacePrimaryAccountId(
+  options: WorkspacePrimaryAccountIdentifiers,
 ): string {
   validateOptions(options, "options");
-  const { appAgentId, taId } = options;
-  return hexAccountId(transactionalOpenPart(appAgentId, taId));
+  const { workspaceId } = options;
+  return hexAccountId(workspacePrimaryOpenPart(workspaceId));
 }
 
-/** The App Agent and account name, and the optional SS58 format of the resulting address. */
-interface NamedAddressOptions {
-  appAgentId: AppAgentId;
+/** The branded identifiers, and the optional SS58 format of the resulting address. */
+interface NumberedSubaccountAddressOptions {
+  workspaceId: WorkspaceId;
+  numberedSubaccountId: NumberedSubaccountId;
+  ss58Format?: number;
+}
+
+/**
+ * Encodes a numbered subaccount address.
+ *
+ * @param {NumberedSubaccountAddressOptions} options - The branded identifiers and optional format.
+ * @returns {string} - The encoded numbered subaccount address.
+ * @throws {TypeError} - Thrown if `options` is not an options object.
+ * @throws {RangeError} - Thrown if workspaceId or numberedSubaccountId is not an integer in [0, 4294967295],
+ *   or ss58Format is not an integer in [0, 16383] or is reserved (46, 47).
+ */
+function encodeNumberedSubaccountAddress(
+  options: NumberedSubaccountAddressOptions,
+): string {
+  validateOptions(options, "options");
+  const {
+    workspaceId,
+    numberedSubaccountId,
+    ss58Format = SS58_FORMAT_TREVO_ASSET_HUB,
+  } = options;
+  return encodeKeylessAccount(
+    numberedSubaccountOpenPart(workspaceId, numberedSubaccountId),
+    ss58Format,
+  );
+}
+
+/** The branded identifiers that define a numbered subaccount. */
+type NumberedSubaccountIdentifiers = Omit<
+  NumberedSubaccountAddressOptions,
+  "ss58Format"
+>;
+
+/**
+ * Encodes the raw account ID of a numbered subaccount (the raw `0x` + 64 hex interchange form).
+ *
+ * The account-id counterpart of `encodeNumberedSubaccountAddress`. Mirrors
+ * `encode_numbered_subaccount` of the Rust implementation.
+ *
+ * @param {NumberedSubaccountIdentifiers} options - The branded account identifiers.
+ * @returns {string} - The account id: `0x` followed by 64 lowercase hex characters.
+ * @throws {TypeError} - Thrown if `options` is not an options object.
+ * @throws {RangeError} - Thrown if workspaceId or numberedSubaccountId is not an integer in [0, 4294967295].
+ */
+function encodeNumberedSubaccountAccountId(
+  options: NumberedSubaccountIdentifiers,
+): string {
+  validateOptions(options, "options");
+  const { workspaceId, numberedSubaccountId } = options;
+  return hexAccountId(
+    numberedSubaccountOpenPart(workspaceId, numberedSubaccountId),
+  );
+}
+
+/** The Workspace and account name, and the optional SS58 format of the resulting address. */
+interface NamedSubaccountAddressOptions {
+  workspaceId: WorkspaceId;
   accountName: AccountName;
   ss58Format?: number;
 }
 
 /**
- * Encodes a Named address.
+ * Encodes a named subaccount address.
  *
- * @param {NamedAddressOptions} options - The App Agent, account name, and optional format.
- * @returns {string} - The encoded Named address.
+ * @param {NamedSubaccountAddressOptions} options - The Workspace, account name, and optional format.
+ * @returns {string} - The encoded named subaccount address.
  * @throws {TypeError} - Thrown if `options` is not an options object.
  * @throws {AccountNameError} - Thrown if the account name is invalid.
- * @throws {RangeError} - Thrown if appAgentId is not an integer in [0, 4294967295], or
+ * @throws {RangeError} - Thrown if workspaceId is not an integer in [0, 4294967295], or
  *   ss58Format is not an integer in [0, 16383] or is reserved (46, 47).
  */
-function encodeNamedAddress(options: NamedAddressOptions): string {
+function encodeNamedSubaccountAddress(
+  options: NamedSubaccountAddressOptions,
+): string {
   validateOptions(options, "options");
   const {
-    appAgentId,
+    workspaceId,
     accountName,
     ss58Format = SS58_FORMAT_TREVO_ASSET_HUB,
   } = options;
   return encodeKeylessAccount(
-    namedOpenPart(appAgentId, accountName),
+    namedSubaccountOpenPart(workspaceId, accountName),
     ss58Format,
   );
 }
 
-/** The branded identifiers that define a Named account. */
-type NamedAccountIdentifiers = Omit<NamedAddressOptions, "ss58Format">;
+/** The branded identifiers that define a named subaccount. */
+type NamedSubaccountIdentifiers = Omit<
+  NamedSubaccountAddressOptions,
+  "ss58Format"
+>;
 
 /**
- * Encodes a Named account id (the raw `0x` + 64 hex interchange form).
+ * Encodes the raw account ID of a named subaccount (the raw `0x` + 64 hex interchange form).
  *
- * The account-id counterpart of `encodeNamedAddress`. Mirrors `encode_named_account` of
+ * The account-id counterpart of `encodeNamedSubaccountAddress`. Mirrors `encode_named_subaccount` of
  * the Rust implementation.
  *
- * @param {NamedAccountIdentifiers} options - The App Agent and account name.
+ * @param {NamedSubaccountIdentifiers} options - The Workspace and account name.
  * @returns {string} - The account id: `0x` followed by 64 lowercase hex characters.
  * @throws {TypeError} - Thrown if `options` is not an options object.
  * @throws {AccountNameError} - Thrown if the account name is invalid.
- * @throws {RangeError} - Thrown if appAgentId is not an integer in [0, 4294967295].
+ * @throws {RangeError} - Thrown if workspaceId is not an integer in [0, 4294967295].
  */
-function encodeNamedAccountId(options: NamedAccountIdentifiers): string {
+function encodeNamedSubaccountAccountId(
+  options: NamedSubaccountIdentifiers,
+): string {
   validateOptions(options, "options");
-  const { appAgentId, accountName } = options;
-  return hexAccountId(namedOpenPart(appAgentId, accountName));
+  const { workspaceId, accountName } = options;
+  return hexAccountId(namedSubaccountOpenPart(workspaceId, accountName));
 }
 
 /**
@@ -859,47 +876,49 @@ function classifyAccountId<Address extends string | null>(
   // Read the byte that encodes type of the address
   const accountTypeByte = accountId[4];
 
-  if (accountTypeByte === APP_AGENT_ACCOUNT_IDENTIFIER) {
+  if (accountTypeByte === WORKSPACE_PRIMARY_ACCOUNT_IDENTIFIER) {
     // Verify checksum
     const openPartSize = 5;
     const openPart = accountId.slice(0, openPartSize);
     const checksum = accountId.slice(openPartSize);
     const checksumCalculated = blake2b256(openPart).slice(openPartSize);
     if (bytesEqual(checksum, checksumCalculated)) {
-      // Extract and decode appAgentId
-      const decodedAppAgentId = appAgentId(u32FromLeBytes(accountId, 0));
+      // Extract and decode workspaceId
+      const decodedWorkspaceId = workspaceId(u32FromLeBytes(accountId, 0));
 
       return Object.freeze({
         address,
         accountId: accountIdHex,
-        accountType: AccountType.AppAgent,
-        appAgentId: decodedAppAgentId,
+        accountType: AccountType.Primary,
+        workspaceId: decodedWorkspaceId,
       });
     }
   }
 
-  if (accountTypeByte === TRANSACTIONAL_ACCOUNT_IDENTIFIER) {
+  if (accountTypeByte === NUMBERED_SUBACCOUNT_IDENTIFIER) {
     // Verify checksum
     const openPartSize = 9;
     const openPart = accountId.slice(0, openPartSize);
     const checksum = accountId.slice(openPartSize);
     const checksumCalculated = blake2b256(openPart).slice(openPartSize);
     if (bytesEqual(checksum, checksumCalculated)) {
-      // Extract and decode appAgentId and taId
-      const decodedAppAgentId = appAgentId(u32FromLeBytes(accountId, 0));
-      const decodedTaId = transactionalId(u32FromLeBytes(accountId, 5));
+      // Extract and decode workspaceId and numberedSubaccountId
+      const decodedWorkspaceId = workspaceId(u32FromLeBytes(accountId, 0));
+      const decodedNumberedSubaccountId = numberedSubaccountId(
+        u32FromLeBytes(accountId, 5),
+      );
 
       return Object.freeze({
         address,
         accountId: accountIdHex,
-        accountType: AccountType.Transactional,
-        appAgentId: decodedAppAgentId,
-        taId: decodedTaId,
+        accountType: AccountType.NumberedSubaccount,
+        workspaceId: decodedWorkspaceId,
+        numberedSubaccountId: decodedNumberedSubaccountId,
       });
     }
   }
 
-  if (accountTypeByte === NAMED_ACCOUNT_IDENTIFIER) {
+  if (accountTypeByte === NAMED_SUBACCOUNT_IDENTIFIER) {
     // Verify checksum
     const openPartSize = 15;
     const openPart = accountId.slice(0, openPartSize);
@@ -913,17 +932,17 @@ function classifyAccountId<Address extends string | null>(
       bytesEqual(checksum, checksumCalculated) &&
       isValidAccountNameBytes(nameBytes)
     ) {
-      // Extract and decode appAgentId and accountName. The name bytes have just passed
+      // Extract and decode workspaceId and accountName. The name bytes have just passed
       // charset validation and are exactly 10 ASCII bytes, so the brand is sound without
       // re-running accountName().
-      const decodedAppAgentId = appAgentId(u32FromLeBytes(accountId, 0));
+      const decodedWorkspaceId = workspaceId(u32FromLeBytes(accountId, 0));
       const decodedName = String.fromCharCode(...nameBytes) as AccountName;
 
       return Object.freeze({
         address,
         accountId: accountIdHex,
-        accountType: AccountType.Named,
-        appAgentId: decodedAppAgentId,
+        accountType: AccountType.NamedSubaccount,
+        workspaceId: decodedWorkspaceId,
         accountName: decodedName,
       });
     }
@@ -1071,201 +1090,201 @@ function encodeAddress(
 }
 
 /**
- * Decodes an application agent address.
+ * Decodes a Workspace primary address.
  *
  * @param {string} address - The SS58 address to decode.
- * @returns {number} - The ID of the application agent.
+ * @returns {number} - The Workspace ID.
  * @throws {TypeError} - Thrown if the address is not a string.
  * @throws {RangeError} - Thrown if ss58Format is not an integer in [0, 16383].
  * @throws {NotAnAddressError} - Thrown if the input is a raw `0x` account id.
  * @throws {Ss58Error} - Thrown if the address is not a valid SS58 string of a 32-byte
  *   account id in the expected format.
- * @throws {AccountTypeMismatchError} - Thrown if the address is not an AppAgent address.
+ * @throws {AccountTypeMismatchError} - Thrown if the address is not a Workspace primary address.
  */
-function decodeAppAgentAddress(
+function decodeWorkspacePrimaryAddress(
   address: string,
   ss58Format: number = SS58_FORMAT_TREVO_ASSET_HUB,
-): AppAgentId {
+): WorkspaceId {
   const decodingResult = decodeAddress(address, ss58Format);
 
-  if (decodingResult.accountType !== AccountType.AppAgent) {
+  if (decodingResult.accountType !== AccountType.Primary) {
     throw new AccountTypeMismatchError(
-      AccountType.AppAgent,
+      AccountType.Primary,
       decodingResult.accountType,
     );
   }
-  return decodingResult.appAgentId;
+  return decodingResult.workspaceId;
 }
 
 /**
- * The identifiers embedded in a Transactional address, as returned by
- * `decodeTransactionalAddress`. The Python implementation returns the same branded pair as a
- * named tuple, and the Rust implementation uses `TransactionalAccountIdentifiers`.
+ * The identifiers embedded in a numbered subaccount address, as returned by
+ * `decodeNumberedSubaccountAddress`. The Python implementation returns the same branded pair as a
+ * named tuple, and the Rust implementation uses `NumberedSubaccountIdentifiers`.
  */
-interface DecodedTransactionalAddress {
-  readonly appAgentId: AppAgentId;
-  readonly taId: TransactionalId;
+interface DecodedNumberedSubaccountAddress {
+  readonly workspaceId: WorkspaceId;
+  readonly numberedSubaccountId: NumberedSubaccountId;
 }
 
 /**
- * Decodes a transactional address.
+ * Decodes a numbered subaccount address.
  *
  * @param {string} address - The SS58 address to decode.
- * @returns {DecodedTransactionalAddress} - An object containing the IDs of the app agent
- *   and transactional address.
+ * @returns {DecodedNumberedSubaccountAddress} - The Workspace ID and subaccount number.
  * @throws {TypeError} - Thrown if the address is not a string.
  * @throws {RangeError} - Thrown if ss58Format is not an integer in [0, 16383].
  * @throws {NotAnAddressError} - Thrown if the input is a raw `0x` account id.
  * @throws {Ss58Error} - Thrown if the address is not a valid SS58 string of a 32-byte
  *   account id in the expected format.
- * @throws {AccountTypeMismatchError} - Thrown if the address is not a Transactional address.
+ * @throws {AccountTypeMismatchError} - Thrown if the address is not a numbered subaccount address.
  */
-function decodeTransactionalAddress(
+function decodeNumberedSubaccountAddress(
   address: string,
   ss58Format: number = SS58_FORMAT_TREVO_ASSET_HUB,
-): DecodedTransactionalAddress {
+): DecodedNumberedSubaccountAddress {
   const decodingResult = decodeAddress(address, ss58Format);
 
-  if (decodingResult.accountType !== AccountType.Transactional) {
+  if (decodingResult.accountType !== AccountType.NumberedSubaccount) {
     throw new AccountTypeMismatchError(
-      AccountType.Transactional,
+      AccountType.NumberedSubaccount,
       decodingResult.accountType,
     );
   }
   return Object.freeze({
-    appAgentId: decodingResult.appAgentId,
-    taId: decodingResult.taId,
+    workspaceId: decodingResult.workspaceId,
+    numberedSubaccountId: decodingResult.numberedSubaccountId,
   });
 }
 
 /**
- * The identifiers embedded in a Named address, as returned by `decodeNamedAddress`. (The
+ * The identifiers embedded in a named subaccount address, as returned by `decodeNamedSubaccountAddress`. (The
  * Python implementation returns the same pair as a tuple.)
  */
-interface DecodedNamedAddress {
-  readonly appAgentId: AppAgentId;
+interface DecodedNamedSubaccountAddress {
+  readonly workspaceId: WorkspaceId;
   readonly accountName: AccountName;
 }
 
 /**
- * Decodes a named address.
+ * Decodes a named subaccount address.
  *
  * @param {string} address - The SS58 address to decode.
- * @returns {DecodedNamedAddress} - An object containing the ID of the application agent
- *   and the address name.
+ * @returns {DecodedNamedSubaccountAddress} - The Workspace ID and account name.
  * @throws {TypeError} - Thrown if the address is not a string.
  * @throws {RangeError} - Thrown if ss58Format is not an integer in [0, 16383].
  * @throws {NotAnAddressError} - Thrown if the input is a raw `0x` account id.
  * @throws {Ss58Error} - Thrown if the address is not a valid SS58 string of a 32-byte
  *   account id in the expected format.
- * @throws {AccountTypeMismatchError} - Thrown if the address is not a Named address.
+ * @throws {AccountTypeMismatchError} - Thrown if the address is not a named subaccount address.
  */
-function decodeNamedAddress(
+function decodeNamedSubaccountAddress(
   address: string,
   ss58Format: number = SS58_FORMAT_TREVO_ASSET_HUB,
-): DecodedNamedAddress {
+): DecodedNamedSubaccountAddress {
   const decodingResult = decodeAddress(address, ss58Format);
 
-  if (decodingResult.accountType !== AccountType.Named) {
+  if (decodingResult.accountType !== AccountType.NamedSubaccount) {
     throw new AccountTypeMismatchError(
-      AccountType.Named,
+      AccountType.NamedSubaccount,
       decodingResult.accountType,
     );
   }
   return Object.freeze({
-    appAgentId: decodingResult.appAgentId,
+    workspaceId: decodingResult.workspaceId,
     accountName: decodingResult.accountName,
   });
 }
 
 /**
- * Decodes an AppAgent account id (the raw `0x` + 64 hex interchange form).
+ * Decodes a Workspace primary account id (the raw `0x` + 64 hex interchange form).
  *
- * The account-id counterpart of `decodeAppAgentAddress`, mirroring
- * `decode_app_agent_account` of the Rust implementation: it takes the raw account id
+ * The account-id counterpart of `decodeWorkspacePrimaryAddress`, mirroring
+ * `decode_workspace_primary_account` of the Rust implementation: it takes the raw account id
  * (which carries no SS58 format) instead of an SS58 address, so it has no ss58Format
  * parameter.
  *
  * @param {string} accountId - The account id: `0x` followed by exactly 64 hex characters.
- * @returns {AppAgentId} - The ID of the application agent.
+ * @returns {WorkspaceId} - The Workspace ID.
  * @throws {ParseAccountIdError} - Thrown if the input is not `0x` followed by exactly 64
  *   hex characters.
- * @throws {AccountTypeMismatchError} - Thrown if the account id is not an AppAgent
+ * @throws {AccountTypeMismatchError} - Thrown if the account id is not a Workspace primary
  *   account id.
  */
-function decodeAppAgentAccountId(accountId: string): AppAgentId {
+function decodeWorkspacePrimaryAccountId(accountId: string): WorkspaceId {
   const decodingResult = decodeAccountId(accountId);
 
-  if (decodingResult.accountType !== AccountType.AppAgent) {
+  if (decodingResult.accountType !== AccountType.Primary) {
     throw new AccountTypeMismatchError(
-      AccountType.AppAgent,
+      AccountType.Primary,
       decodingResult.accountType,
     );
   }
-  return decodingResult.appAgentId;
+  return decodingResult.workspaceId;
 }
 
 /**
- * Decodes a Transactional account id (the raw `0x` + 64 hex interchange form).
+ * Decodes the raw account ID of a numbered subaccount (the raw `0x` + 64 hex interchange form).
  *
- * The account-id counterpart of `decodeTransactionalAddress`, mirroring
- * `decode_transactional_account` of the Rust implementation.
+ * The account-id counterpart of `decodeNumberedSubaccountAddress`, mirroring
+ * `decode_numbered_subaccount` of the Rust implementation.
  *
  * @param {string} accountId - The account id: `0x` followed by exactly 64 hex characters.
- * @returns {DecodedTransactionalAddress} - The App Agent and Transactional identifiers.
+ * @returns {DecodedNumberedSubaccountAddress} - The Workspace and numbered subaccount identifiers.
  * @throws {ParseAccountIdError} - Thrown if the input is not `0x` followed by exactly 64
  *   hex characters.
- * @throws {AccountTypeMismatchError} - Thrown if the account id is not a Transactional
+ * @throws {AccountTypeMismatchError} - Thrown if the account id is not a NumberedSubaccount
  *   account id.
  */
-function decodeTransactionalAccountId(
+function decodeNumberedSubaccountAccountId(
   accountId: string,
-): DecodedTransactionalAddress {
+): DecodedNumberedSubaccountAddress {
   const decodingResult = decodeAccountId(accountId);
 
-  if (decodingResult.accountType !== AccountType.Transactional) {
+  if (decodingResult.accountType !== AccountType.NumberedSubaccount) {
     throw new AccountTypeMismatchError(
-      AccountType.Transactional,
+      AccountType.NumberedSubaccount,
       decodingResult.accountType,
     );
   }
   return Object.freeze({
-    appAgentId: decodingResult.appAgentId,
-    taId: decodingResult.taId,
+    workspaceId: decodingResult.workspaceId,
+    numberedSubaccountId: decodingResult.numberedSubaccountId,
   });
 }
 
 /**
- * Decodes a Named account id (the raw `0x` + 64 hex interchange form).
+ * Decodes the raw account ID of a named subaccount (the raw `0x` + 64 hex interchange form).
  *
- * The account-id counterpart of `decodeNamedAddress`, mirroring `decode_named_account`
+ * The account-id counterpart of `decodeNamedSubaccountAddress`, mirroring `decode_named_subaccount`
  * of the Rust implementation.
  *
  * @param {string} accountId - The account id: `0x` followed by exactly 64 hex characters.
- * @returns {DecodedNamedAddress} - The App Agent identifier and the account name.
+ * @returns {DecodedNamedSubaccountAddress} - The Workspace identifier and the account name.
  * @throws {ParseAccountIdError} - Thrown if the input is not `0x` followed by exactly 64
  *   hex characters.
- * @throws {AccountTypeMismatchError} - Thrown if the account id is not a Named account
+ * @throws {AccountTypeMismatchError} - Thrown if the account id is not a named subaccount
  *   id.
  */
-function decodeNamedAccountId(accountId: string): DecodedNamedAddress {
+function decodeNamedSubaccountAccountId(
+  accountId: string,
+): DecodedNamedSubaccountAddress {
   const decodingResult = decodeAccountId(accountId);
 
-  if (decodingResult.accountType !== AccountType.Named) {
+  if (decodingResult.accountType !== AccountType.NamedSubaccount) {
     throw new AccountTypeMismatchError(
-      AccountType.Named,
+      AccountType.NamedSubaccount,
       decodingResult.accountType,
     );
   }
   return Object.freeze({
-    appAgentId: decodingResult.appAgentId,
+    workspaceId: decodingResult.workspaceId,
     accountName: decodingResult.accountName,
   });
 }
 
 /**
- * Returns true if the address passes the keyless checksum verification (AppAgent,
- * Transactional, or Named), false for any other (Regular) address — including a Named
+ * Returns true if the address passes the keyless checksum verification (Primary,
+ * NumberedSubaccount, or NamedSubaccount), false for any other (Regular) address — including a NamedSubaccount
  * layout whose checksum is valid but whose name bytes fail charset validation.
  *
  * Mirrors `is_keyless_account` of the Rust implementation.
@@ -1285,8 +1304,8 @@ function isKeylessAddress(
 }
 
 /**
- * Returns true if the raw account id passes the keyless checksum verification (AppAgent,
- * Transactional, or Named), false for a Regular account id — including a Named layout
+ * Returns true if the raw account id passes the keyless checksum verification (Primary,
+ * NumberedSubaccount, or NamedSubaccount), false for a Regular account id — including a NamedSubaccount layout
  * whose checksum is valid but whose name bytes fail charset validation.
  *
  * The account-id counterpart of `isKeylessAddress`: it classifies the raw `0x` + 64 hex
@@ -1309,27 +1328,27 @@ function isKeylessAccountId(accountId: BlockchainAccountId): boolean {
 // it is a const object *and* a type, and `export {}` carries both meanings.
 export type {
   AccountName,
-  AppAgentId,
-  TransactionalId,
+  WorkspaceId,
+  NumberedSubaccountId,
   BlockchainAddress,
   BlockchainAccountId,
   Ss58Format,
-  AppAgentAddressOptions,
-  AppAgentAccountIdentifiers,
-  TransactionalAddressOptions,
-  TransactionalAccountIdentifiers,
-  NamedAddressOptions,
-  NamedAccountIdentifiers,
+  WorkspacePrimaryAddressOptions,
+  WorkspacePrimaryAccountIdentifiers,
+  NumberedSubaccountAddressOptions,
+  NumberedSubaccountIdentifiers,
+  NamedSubaccountAddressOptions,
+  NamedSubaccountIdentifiers,
   AccountNameErrorKind,
   Ss58ErrorKind,
   BlockchainAccountInfo,
   RegularAccountInfo,
-  AppAgentAccountInfo,
-  TransactionalAccountInfo,
-  NamedAccountInfo,
+  WorkspacePrimaryAccountInfo,
+  NumberedSubaccountInfo,
+  NamedSubaccountInfo,
   DecodedAddressWithFormat,
-  DecodedTransactionalAddress,
-  DecodedNamedAddress,
+  DecodedNumberedSubaccountAddress,
+  DecodedNamedSubaccountAddress,
 };
 
 export {
@@ -1341,23 +1360,23 @@ export {
   ParseAccountIdError,
   Ss58Error,
   Ss58FormatMismatchError,
-  appAgentId,
-  transactionalId,
-  isAppAgentId,
-  isTransactionalId,
+  workspaceId,
+  numberedSubaccountId,
+  isWorkspaceId,
+  isNumberedSubaccountId,
   isAccountName,
-  encodeAppAgentAddress,
-  encodeTransactionalAddress,
-  encodeNamedAddress,
-  encodeAppAgentAccountId,
-  encodeTransactionalAccountId,
-  encodeNamedAccountId,
-  decodeAppAgentAddress,
-  decodeTransactionalAddress,
-  decodeNamedAddress,
-  decodeAppAgentAccountId,
-  decodeTransactionalAccountId,
-  decodeNamedAccountId,
+  encodeWorkspacePrimaryAddress,
+  encodeNumberedSubaccountAddress,
+  encodeNamedSubaccountAddress,
+  encodeWorkspacePrimaryAccountId,
+  encodeNumberedSubaccountAccountId,
+  encodeNamedSubaccountAccountId,
+  decodeWorkspacePrimaryAddress,
+  decodeNumberedSubaccountAddress,
+  decodeNamedSubaccountAddress,
+  decodeWorkspacePrimaryAccountId,
+  decodeNumberedSubaccountAccountId,
+  decodeNamedSubaccountAccountId,
   decodeAddress,
   decodeAddressWithFormat,
   decodeAccountId,
@@ -1366,9 +1385,9 @@ export {
   isKeylessAccountId,
   ACCOUNT_ID_LENGTH,
   ACCOUNT_NAME_LENGTH,
-  APP_AGENT_ACCOUNT_IDENTIFIER,
-  TRANSACTIONAL_ACCOUNT_IDENTIFIER,
-  NAMED_ACCOUNT_IDENTIFIER,
+  WORKSPACE_PRIMARY_ACCOUNT_IDENTIFIER,
+  NUMBERED_SUBACCOUNT_IDENTIFIER,
+  NAMED_SUBACCOUNT_IDENTIFIER,
   SS58_FORMAT_TREVO_ASSET_HUB,
   SS58_MAX_ADDRESS_LENGTH,
   U32_MAX,

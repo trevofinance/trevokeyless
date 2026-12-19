@@ -17,3 +17,7 @@ and serde decoding re-derive or validate embedded identifiers. Wide test account
 canonical right-zero padding and have no SS58 or cross-language counterpart. Preserve
 both array and slice `AsRef` implementations and use inherent byte accessors where type
 inference is ambiguous. Never hand-edit `conformance/vectors.json`.
+
+The Workspace account surface uses `WorkspaceId`, `NumberedSubaccountId`, and
+`AccountType::{Primary, NumberedSubaccount, NamedSubaccount}`. The numbered and named
+encoders accept `NumberedSubaccountIdentifiers` and `NamedSubaccountIdentifiers` respectively.

@@ -15,9 +15,9 @@ class TestPublicSurface(unittest.TestCase):
         expected = {
             "ACCOUNT_ID_LENGTH",
             "ACCOUNT_NAME_LENGTH",
-            "APP_AGENT_ACCOUNT_IDENTIFIER",
-            "TRANSACTIONAL_ACCOUNT_IDENTIFIER",
-            "NAMED_ACCOUNT_IDENTIFIER",
+            "WORKSPACE_PRIMARY_ACCOUNT_IDENTIFIER",
+            "NUMBERED_SUBACCOUNT_IDENTIFIER",
+            "NAMED_SUBACCOUNT_IDENTIFIER",
             "SS58_FORMAT_TREVO_ASSET_HUB",
             "SS58_MAX_ADDRESS_LENGTH",
             "U32_MAX",
@@ -27,15 +27,15 @@ class TestPublicSurface(unittest.TestCase):
             "AccountNameErrorKind",
             "AccountType",
             "AccountTypeMismatchError",
-            "AppAgentId",
-            "AppAgentAccountInfo",
+            "WorkspaceId",
+            "WorkspacePrimaryAccountInfo",
             "BlockchainAccountId",
             "BlockchainAddress",
             "BlockchainAccountInfo",
             "DecodedAddressWithFormat",
-            "DecodedTransactionalAddress",
-            "DecodedNamedAddress",
-            "NamedAccountInfo",
+            "DecodedNumberedSubaccountAddress",
+            "DecodedNamedSubaccountAddress",
+            "NamedSubaccountInfo",
             "NotAnAddressError",
             "ParseAccountIdError",
             "RegularAccountInfo",
@@ -43,29 +43,29 @@ class TestPublicSurface(unittest.TestCase):
             "Ss58Error",
             "Ss58ErrorKind",
             "Ss58FormatMismatchError",
-            "TransactionalId",
-            "TransactionalAccountInfo",
+            "NumberedSubaccountId",
+            "NumberedSubaccountInfo",
             "decode_account_id",
             "decode_address",
             "decode_address_with_format",
-            "decode_app_agent_account_id",
-            "decode_app_agent_address",
-            "decode_named_account_id",
-            "decode_named_address",
-            "decode_transactional_account_id",
-            "decode_transactional_address",
+            "decode_workspace_primary_account_id",
+            "decode_workspace_primary_address",
+            "decode_named_subaccount_account_id",
+            "decode_named_subaccount_address",
+            "decode_numbered_subaccount_account_id",
+            "decode_numbered_subaccount_address",
             "encode_address",
-            "encode_app_agent_account_id",
-            "encode_app_agent_address",
-            "encode_named_account_id",
-            "encode_named_address",
-            "encode_transactional_account_id",
-            "encode_transactional_address",
+            "encode_workspace_primary_account_id",
+            "encode_workspace_primary_address",
+            "encode_named_subaccount_account_id",
+            "encode_named_subaccount_address",
+            "encode_numbered_subaccount_account_id",
+            "encode_numbered_subaccount_address",
             "is_account_name",
-            "is_app_agent_id",
+            "is_workspace_id",
             "is_keyless_account_id",
             "is_keyless_address",
-            "is_transactional_id",
+            "is_numbered_subaccount_id",
         }
         self.assertEqual(set(trevokeyless.__all__), expected)
         for name in trevokeyless.__all__:
@@ -82,15 +82,15 @@ class TestPublicSurface(unittest.TestCase):
         self.assertEqual(trevokeyless.U32_MAX, 4294967295)
         # The byte-[4] account type discriminants, under the same names as the Rust
         # constants; they equal the corresponding AccountType values.
-        self.assertEqual(trevokeyless.APP_AGENT_ACCOUNT_IDENTIFIER, trevokeyless.AccountType.AppAgent.value)
-        self.assertEqual(trevokeyless.TRANSACTIONAL_ACCOUNT_IDENTIFIER, trevokeyless.AccountType.Transactional.value)
-        self.assertEqual(trevokeyless.NAMED_ACCOUNT_IDENTIFIER, trevokeyless.AccountType.Named.value)
+        self.assertEqual(trevokeyless.WORKSPACE_PRIMARY_ACCOUNT_IDENTIFIER, trevokeyless.AccountType.Primary.value)
+        self.assertEqual(trevokeyless.NUMBERED_SUBACCOUNT_IDENTIFIER, trevokeyless.AccountType.NumberedSubaccount.value)
+        self.assertEqual(trevokeyless.NAMED_SUBACCOUNT_IDENTIFIER, trevokeyless.AccountType.NamedSubaccount.value)
 
     def test_identifier_types_validate(self: "TestPublicSurface") -> None:
-        # AppAgentId / TransactionalId are validating int subclasses, not identity
+        # WorkspaceId / NumberedSubaccountId are validating int subclasses, not identity
         # functions: constructing one out of range fails at the construction site, like
-        # the TypeScript appAgentId() / transactionalId() factories.
-        for identifier in (trevokeyless.AppAgentId, trevokeyless.TransactionalId):
+        # the TypeScript workspaceId() / numberedSubaccountId() factories.
+        for identifier in (trevokeyless.WorkspaceId, trevokeyless.NumberedSubaccountId):
             with self.subTest(identifier=identifier.__name__):
                 self.assertEqual(identifier(7), 7)
                 self.assertIsInstance(identifier(7), int)

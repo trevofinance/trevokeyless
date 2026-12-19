@@ -1,7 +1,9 @@
 ---
 name: verify
 description: Prove a change to the trevokeyless implementations actually works end-to-end — the fixture-drift check, the affected package suites, and the cross-language differential harness.
-metadata: {"authority":"non-authoring","review_guard":"required-at-top-level"}
+metadata:
+  authority: non-authoring
+  review_guard: required-at-top-level
 ---
 
 # Verifying a change

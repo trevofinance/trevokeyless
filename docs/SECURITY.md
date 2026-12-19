@@ -66,15 +66,16 @@ verify that an artifact you install really was built here:
 
   ```
   curl -sLO https://static.crates.io/crates/trevokeyless/trevokeyless-X.Y.Z.crate
-  gh attestation verify trevokeyless-X.Y.Z.crate --repo trevo-finance/trevokeyless
+  gh attestation verify trevokeyless-X.Y.Z.crate --repo trevofinance/trevokeyless
   ```
 
 ## What this library does and does not guarantee
 
 See the [technical security model](security-model.md): the keyless checksum is a
 classification and integrity mechanism, **not** authentication. Anyone can construct a
-valid keyless address embedding any AppAgent ID without any secret. Reports built on
-treating decode results as proof of authorship are out of scope.
+valid keyless address embedding any Workspace ID. A decode result records only the identifiers encoded in the address.
+Workspace existence, issuer identity, signing authority, and access permissions require
+separate evidence.
 
 No secrets are processed anywhere in these libraries; there are no constant-time
 requirements.

@@ -16,3 +16,8 @@ types—including `bool` used as an integer—with `TypeError`; invalid values u
 New public API starts in Rust and updates exports, public-surface tests, executable README,
 conformance where observable, version, and changelog. Preserve strict mypy, configured
 ruff style, and Google-style docstrings.
+
+Workspace encoders use `WorkspaceId` and `NumberedSubaccountId` with the
+`workspace_id` and `numbered_subaccount_id` arguments. The classifier returns
+`WorkspacePrimaryAccountInfo`, `NumberedSubaccountInfo`, or `NamedSubaccountInfo`
+for recognized keyless encodings.

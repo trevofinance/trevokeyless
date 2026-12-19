@@ -1,33 +1,40 @@
 # Keyless account model
 
-A keyless account is a 32-byte blockchain account identifier whose private key is
-deliberately unknown. Its bytes are derived from public identifiers and a checksum, and
-the Trevo runtime lets the embedded App Agent control it through chain-side rules.
+A Workspace is a persistent unit of management. Several people can use one Workspace,
+and an organization can use several Workspaces. A Workspace ID identifies that unit.
+
+A keyless account is a 32-byte blockchain account identifier derived from a Workspace
+ID, an account type, and any identifier specific to that type.
 
 ## Account types
 
-- **AppAgent root** — the one account derived from an AppAgent ID alone.
-- **Transactional** — one of up to 2³² numbered sub-accounts per App Agent, intended for
-  programmatic fan-out such as users, payment flows, or jobs.
-- **Named** — a long-lived sub-account identified by an exact ten-byte name, useful for
-  roles such as a treasury, fee sink, or escrow pool.
+- **Workspace primary account** (`Primary`) — the single keyless account derived from
+  the Workspace ID alone.
+- **Numbered subaccount** (`NumberedSubaccount`) — an account identified within a
+  Workspace by a u32 number. The same number can be used across transactions.
+- **Named subaccount** (`NamedSubaccount`) — an account identified within a Workspace by
+  an exact ten-byte name. The name is part of the address. A display label can change
+  independently.
 
-All three types are publicly computable. Their intended controller comes from the Trevo
-runtime, not from a secret in this encoding; see the [security model](security-model.md).
+Classification extracts the encoded information. Workspace existence, issuer identity,
+signing authority, and access permissions require separate evidence. See the
+[security model](security-model.md).
 
 ## Byte layout
 
 Identifiers are little-endian. The open part is followed by the trailing bytes of
-`blake2b-256(open_part)` until the 32-byte account id is full.
+`blake2b-256(open_part)` until the 32-byte account ID is full.
 
 ```text
-AppAgent root:  [0..=3] AppAgentId | [4]=1 | [5..=31] checksum
-Transactional:  [0..=3] AppAgentId | [4]=2 | [5..=8] TransactionalId | [9..=31] checksum
-Named:          [0..=3] AppAgentId | [4]=3 | [5..=14] AccountName | [15..=31] checksum
+Workspace primary account: [0..=3] WorkspaceId | [4]=1 | [5..=31] checksum
+Numbered subaccount:       [0..=3] WorkspaceId | [4]=2 | [5..=8] NumberedSubaccountId | [9..=31] checksum
+Named subaccount:          [0..=3] WorkspaceId | [4]=3 | [5..=14] AccountName | [15..=31] checksum
 ```
 
 Classification recomputes the checksum selected by byte `[4]`. A mismatch, unknown
-discriminant, or out-of-charset Named name classifies as `Regular`.
+discriminant, or name outside the allowed alphabet classifies a valid 32-byte account ID
+as `Regular`. That classification indicates the absence of a recognized keyless
+encoding.
 
 The Rust crate documentation in `keyless-rust/src/lib.rs` is authoritative for encoding
 semantics and the Rust public interface. The generated fixture is the executable
@@ -35,11 +42,9 @@ cross-language specification.
 
 ## Terms
 
-- **App Agent**: on-chain representation of an off-chain application.
-- **Keyless address**: an SS58 address for an account whose private key is deliberately
-  unknown and whose control is assigned by the chain to an App Agent.
-- **Address**: an SS58 string; Trevo uses format 5335.
-- **Account id**: the underlying 32 public bytes.
-- **Account type**: `Regular`, `AppAgent`, `Transactional`, or `Named`.
-- **AppAgent ID** and **Transactional ID**: unsigned 32-bit identifiers.
-- **Account name**: exactly ten UTF-8 bytes from `0-9 a-z A-Z - #`.
+- **Address** means an SS58 string. Trevo uses format 5335.
+- **Account ID** means the underlying 32 public bytes.
+- **Account type** is `Regular`, `Primary`, `NumberedSubaccount`, or `NamedSubaccount`.
+- **Workspace ID** (`WorkspaceId`) and **numbered subaccount ID**
+  (`NumberedSubaccountId`) are unsigned 32-bit identifiers.
+- **Account name** is exactly ten bytes from `0-9 a-z A-Z - #`.

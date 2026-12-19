@@ -1,7 +1,9 @@
 ---
 name: add-conformance-vector
 description: Add or change vectors or groups in the generated cross-language conformance fixture using its authoritative repository workflow. Use when a request changes conformance/vectors.json or the fixture generator.
-metadata: {"authority":"authoring","review_guard":"none"}
+metadata:
+  authority: authoring
+  review_guard: none
 ---
 
 # Adding a conformance vector or group

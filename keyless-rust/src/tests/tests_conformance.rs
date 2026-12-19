@@ -19,14 +19,14 @@ use crate::types::*;
 ///
 /// Update these numbers deliberately when adding (or intentionally removing) vectors.
 const FIXTURE_GROUPS: [(&str, usize); 18] = [
-    ("app_agent", 63),
-    ("transactional", 64),
-    ("named", 67),
+    ("primary", 63),
+    ("numbered_subaccount", 64),
+    ("named_subaccount", 67),
     ("classify", 401),
     ("ss58_formats", 101),
     ("ss58_decode_only", 5),
     ("ss58_invalid", 37),
-    ("named_invalid_encode", 16),
+    ("named_subaccount_invalid_encode", 16),
     ("hex_invalid", 13),
     ("hex_valid", 12),
     ("hex_not_an_address", 4),
@@ -147,18 +147,18 @@ fn assert_classification(account: &AccountId32, expected: &serde_json::Value) {
         "classification of {account} must match the fixture"
     );
     assert_eq!(
-        info.app_agent_id(),
-        expected["app_agent_id"]
+        info.workspace_id(),
+        expected["workspace_id"]
             .as_u64()
-            .map(|v| AppAgentId::new(v as u32)),
-        "app_agent_id of {account} must match the fixture"
+            .map(|v| WorkspaceId::new(v as u32)),
+        "workspace_id of {account} must match the fixture"
     );
     assert_eq!(
-        info.ta_id(),
-        expected["ta_id"]
+        info.numbered_subaccount_id(),
+        expected["numbered_subaccount_id"]
             .as_u64()
-            .map(|v| TransactionalId::new(v as u32)),
-        "ta_id of {account} must match the fixture"
+            .map(|v| NumberedSubaccountId::new(v as u32)),
+        "numbered_subaccount_id of {account} must match the fixture"
     );
     assert_eq!(
         info.account_name().map(|name| name.as_str().to_string()),
@@ -174,11 +174,11 @@ fn test_conformance_vectors() {
         return;
     };
 
-    for v in vectors["app_agent"].as_array().unwrap() {
-        let id = AppAgentId::new(v["id"].as_u64().unwrap() as u32);
-        let account = encode_app_agent_account(id);
+    for v in vectors["primary"].as_array().unwrap() {
+        let workspace_id = WorkspaceId::new(v["workspace_id"].as_u64().unwrap() as u32);
+        let account = encode_workspace_primary_account(workspace_id);
         assert_eq!(account_hex(&account), v["hex"].as_str().unwrap());
-        assert_eq!(decode_app_agent_account(&account), Ok(id));
+        assert_eq!(decode_workspace_primary_account(&account), Ok(workspace_id));
         #[cfg(feature = "ss58")]
         {
             let address = v["ss58"].as_str().unwrap();
@@ -194,13 +194,14 @@ fn test_conformance_vectors() {
         }
     }
 
-    for v in vectors["transactional"].as_array().unwrap() {
-        let aa = AppAgentId::new(v["aa"].as_u64().unwrap() as u32);
-        let ta = TransactionalId::new(v["ta"].as_u64().unwrap() as u32);
-        let identifiers = TransactionalAccountIdentifiers::new(aa, ta);
-        let account = encode_transactional_account(identifiers);
+    for v in vectors["numbered_subaccount"].as_array().unwrap() {
+        let workspace_id = WorkspaceId::new(v["workspace_id"].as_u64().unwrap() as u32);
+        let numbered_subaccount_id =
+            NumberedSubaccountId::new(v["numbered_subaccount_id"].as_u64().unwrap() as u32);
+        let identifiers = NumberedSubaccountIdentifiers::new(workspace_id, numbered_subaccount_id);
+        let account = encode_numbered_subaccount(identifiers);
         assert_eq!(account_hex(&account), v["hex"].as_str().unwrap());
-        assert_eq!(decode_transactional_account(&account), Ok(identifiers));
+        assert_eq!(decode_numbered_subaccount(&account), Ok(identifiers));
         #[cfg(feature = "ss58")]
         {
             let address = v["ss58"].as_str().unwrap();
@@ -213,13 +214,13 @@ fn test_conformance_vectors() {
         }
     }
 
-    for v in vectors["named"].as_array().unwrap() {
-        let aa = AppAgentId::new(v["aa"].as_u64().unwrap() as u32);
+    for v in vectors["named_subaccount"].as_array().unwrap() {
+        let workspace_id = WorkspaceId::new(v["workspace_id"].as_u64().unwrap() as u32);
         let name = AccountName::try_from(v["name"].as_str().unwrap()).unwrap();
-        let identifiers = NamedAccountIdentifiers::new(aa, name);
-        let account = encode_named_account(identifiers);
+        let identifiers = NamedSubaccountIdentifiers::new(workspace_id, name);
+        let account = encode_named_subaccount(identifiers);
         assert_eq!(account_hex(&account), v["hex"].as_str().unwrap());
-        assert_eq!(decode_named_account(&account), Ok(identifiers));
+        assert_eq!(decode_named_subaccount(&account), Ok(identifiers));
         #[cfg(feature = "ss58")]
         {
             let address = v["ss58"].as_str().unwrap();
@@ -381,10 +382,13 @@ fn test_conformance_vectors() {
 
     // Names every implementation must reject at encode time, with the failure
     // classification pinned by `error_kind`. In this crate the rejection happens at
-    // AccountName construction (encode_named_account only accepts an already-validated
+    // AccountName construction (encode_named_subaccount only accepts an already-validated
     // AccountName); the kind follows from the shared rule "UTF-8 byte length first, then
     // the charset", which is exactly what the non-ASCII vectors pin.
-    for v in vectors["named_invalid_encode"].as_array().unwrap() {
+    for v in vectors["named_subaccount_invalid_encode"]
+        .as_array()
+        .unwrap()
+    {
         let name = v["name"].as_str().unwrap();
         let reason = v["reason"].as_str().unwrap();
         let error = AccountName::try_from(name).expect_err(&format!(
@@ -561,9 +565,11 @@ fn test_conformance_vectors() {
         let actual: Option<u64> = match name {
             "ACCOUNT_ID_LENGTH" => Some(ACCOUNT_ID_LENGTH as u64),
             "ACCOUNT_NAME_LENGTH" => Some(ACCOUNT_NAME_LENGTH as u64),
-            "APP_AGENT_ACCOUNT_IDENTIFIER" => Some(u64::from(APP_AGENT_ACCOUNT_IDENTIFIER)),
-            "TRANSACTIONAL_ACCOUNT_IDENTIFIER" => Some(u64::from(TRANSACTIONAL_ACCOUNT_IDENTIFIER)),
-            "NAMED_ACCOUNT_IDENTIFIER" => Some(u64::from(NAMED_ACCOUNT_IDENTIFIER)),
+            "WORKSPACE_PRIMARY_ACCOUNT_IDENTIFIER" => {
+                Some(u64::from(WORKSPACE_PRIMARY_ACCOUNT_IDENTIFIER))
+            }
+            "NUMBERED_SUBACCOUNT_IDENTIFIER" => Some(u64::from(NUMBERED_SUBACCOUNT_IDENTIFIER)),
+            "NAMED_SUBACCOUNT_IDENTIFIER" => Some(u64::from(NAMED_SUBACCOUNT_IDENTIFIER)),
             // Python and TypeScript export U32_MAX; Rust callers use the native u32::MAX.
             "U32_MAX" => Some(u64::from(u32::MAX)),
             #[cfg(feature = "ss58")]
@@ -597,9 +603,9 @@ fn test_conformance_vectors() {
             "the ss58 spelling of the {decode_as} vector must decode to the same account"
         );
         let error = match decode_as {
-            "AppAgent" => decode_app_agent_account(&account).err(),
-            "Transactional" => decode_transactional_account(&account).err(),
-            "Named" => decode_named_account(&account).err(),
+            "Primary" => decode_workspace_primary_account(&account).err(),
+            "NumberedSubaccount" => decode_numbered_subaccount(&account).err(),
+            "NamedSubaccount" => decode_named_subaccount(&account).err(),
             other => panic!("unexpected decode_as {other:?}"),
         }
         .expect("a typed decoder on a different type must error");
@@ -627,15 +633,21 @@ fn test_cross_language_constants() {
     // `AccountType` enums, and the three keyless ones coincide with the byte-`[4]`
     // discriminant of the account they classify.
     assert_eq!(AccountType::Regular as u8, 0);
-    assert_eq!(AccountType::AppAgent as u8, 1);
-    assert_eq!(AccountType::Transactional as u8, 2);
-    assert_eq!(AccountType::Named as u8, 3);
-    assert_eq!(AccountType::AppAgent as u8, APP_AGENT_ACCOUNT_IDENTIFIER);
+    assert_eq!(AccountType::Primary as u8, 1);
+    assert_eq!(AccountType::NumberedSubaccount as u8, 2);
+    assert_eq!(AccountType::NamedSubaccount as u8, 3);
     assert_eq!(
-        AccountType::Transactional as u8,
-        TRANSACTIONAL_ACCOUNT_IDENTIFIER
+        AccountType::Primary as u8,
+        WORKSPACE_PRIMARY_ACCOUNT_IDENTIFIER
     );
-    assert_eq!(AccountType::Named as u8, NAMED_ACCOUNT_IDENTIFIER);
+    assert_eq!(
+        AccountType::NumberedSubaccount as u8,
+        NUMBERED_SUBACCOUNT_IDENTIFIER
+    );
+    assert_eq!(
+        AccountType::NamedSubaccount as u8,
+        NAMED_SUBACCOUNT_IDENTIFIER
+    );
 
     // The layout constants exported under the same names by all three implementations.
     assert_eq!(ACCOUNT_ID_LENGTH, 32);

@@ -74,99 +74,101 @@ class TestPrng(unittest.TestCase):
 
 
 class TestRoundTripProperties(unittest.TestCase):
-    """Mirrors prop_app_agent_roundtrip / prop_transactional_roundtrip /
-    prop_named_roundtrip (Rust runs 1000 iterations; the streams are identical)."""
+    """Mirrors prop_primary_roundtrip / prop_numbered_subaccount_roundtrip /
+    prop_named_subaccount_roundtrip (Rust runs 1000 iterations; the streams are identical)."""
 
     ITERATIONS = 300
 
-    def test_prop_app_agent_roundtrip(self: "TestRoundTripProperties") -> None:
+    def test_prop_primary_roundtrip(self: "TestRoundTripProperties") -> None:
         rng = _Rng(0x5EED0001)
         ids = [rng.next_u32() for _ in range(self.ITERATIONS)] + [0, 1, U32_MAX]
-        for raw_app_agent_id in ids:
-            app_agent_id = trevokeyless.AppAgentId(raw_app_agent_id)
-            address = trevokeyless.encode_app_agent_address(app_agent_id, ss58_format=SS58_FORMAT)
+        for raw_workspace_id in ids:
+            workspace_id = trevokeyless.WorkspaceId(raw_workspace_id)
+            address = trevokeyless.encode_workspace_primary_address(workspace_id, ss58_format=SS58_FORMAT)
             info = trevokeyless.decode_address(address, ss58_format=SS58_FORMAT)
             # `assert isinstance` rather than assertIsInstance: it asserts the same thing and
             # also narrows the BlockchainAccountInfo union for the type checker.
-            assert isinstance(info, trevokeyless.AppAgentAccountInfo)  # noqa: S101 - isinstance narrowing for mypy
-            self.assertEqual(info.app_agent_id, app_agent_id)
-            self.assertEqual(trevokeyless.decode_app_agent_address(address, ss58_format=SS58_FORMAT), app_agent_id)
+            assert isinstance(info, trevokeyless.WorkspacePrimaryAccountInfo)  # noqa: S101 - isinstance narrowing for mypy
+            self.assertEqual(info.workspace_id, workspace_id)
+            self.assertEqual(
+                trevokeyless.decode_workspace_primary_address(address, ss58_format=SS58_FORMAT), workspace_id
+            )
             # Both the wrong-type decoders must report the same (expected, found) pair -
             # the cross-language contract of AccountTypeMismatchError.
             for decode, expected in (
-                (trevokeyless.decode_transactional_address, AccountType.Transactional),
-                (trevokeyless.decode_named_address, AccountType.Named),
+                (trevokeyless.decode_numbered_subaccount_address, AccountType.NumberedSubaccount),
+                (trevokeyless.decode_named_subaccount_address, AccountType.NamedSubaccount),
             ):
                 with self.assertRaises(AccountTypeMismatchError) as ctx:
                     decode(address, ss58_format=SS58_FORMAT)
                 self.assertIs(ctx.exception.expected, expected)
-                self.assertIs(ctx.exception.found, AccountType.AppAgent)
+                self.assertIs(ctx.exception.found, AccountType.Primary)
             self.assertTrue(trevokeyless.is_keyless_address(address, ss58_format=SS58_FORMAT))
             # The account-id decoders agree with the address decoders.
-            self.assertEqual(trevokeyless.decode_app_agent_account_id(info.account_id), app_agent_id)
+            self.assertEqual(trevokeyless.decode_workspace_primary_account_id(info.account_id), workspace_id)
 
-    def test_prop_transactional_roundtrip(self: "TestRoundTripProperties") -> None:
+    def test_prop_numbered_subaccount_roundtrip(self: "TestRoundTripProperties") -> None:
         rng = _Rng(0x5EED0002)
         ids = [(rng.next_u32(), rng.next_u32()) for _ in range(self.ITERATIONS)]
         ids += [(0, 0), (0, U32_MAX), (U32_MAX, 0), (U32_MAX, U32_MAX)]
-        for raw_app_agent_id, raw_ta_id in ids:
-            app_agent_id = trevokeyless.AppAgentId(raw_app_agent_id)
-            ta_id = trevokeyless.TransactionalId(raw_ta_id)
-            address = trevokeyless.encode_transactional_address(
-                app_agent_id=app_agent_id,
-                ta_id=ta_id,
+        for raw_workspace_id, raw_numbered_subaccount_id in ids:
+            workspace_id = trevokeyless.WorkspaceId(raw_workspace_id)
+            numbered_subaccount_id = trevokeyless.NumberedSubaccountId(raw_numbered_subaccount_id)
+            address = trevokeyless.encode_numbered_subaccount_address(
+                workspace_id=workspace_id,
+                numbered_subaccount_id=numbered_subaccount_id,
                 ss58_format=SS58_FORMAT,
             )
             info = trevokeyless.decode_address(address, ss58_format=SS58_FORMAT)
-            assert isinstance(info, trevokeyless.TransactionalAccountInfo)  # noqa: S101 - isinstance narrowing for mypy
-            self.assertEqual((info.app_agent_id, info.ta_id), (app_agent_id, ta_id))
+            assert isinstance(info, trevokeyless.NumberedSubaccountInfo)  # noqa: S101 - isinstance narrowing for mypy
+            self.assertEqual((info.workspace_id, info.numbered_subaccount_id), (workspace_id, numbered_subaccount_id))
             self.assertEqual(
-                trevokeyless.decode_transactional_address(address, ss58_format=SS58_FORMAT),
-                (app_agent_id, ta_id),
+                trevokeyless.decode_numbered_subaccount_address(address, ss58_format=SS58_FORMAT),
+                (workspace_id, numbered_subaccount_id),
             )
             for decode, expected in (
-                (trevokeyless.decode_app_agent_address, AccountType.AppAgent),
-                (trevokeyless.decode_named_address, AccountType.Named),
+                (trevokeyless.decode_workspace_primary_address, AccountType.Primary),
+                (trevokeyless.decode_named_subaccount_address, AccountType.NamedSubaccount),
             ):
                 with self.assertRaises(AccountTypeMismatchError) as ctx:
                     decode(address, ss58_format=SS58_FORMAT)
                 self.assertIs(ctx.exception.expected, expected)
-                self.assertIs(ctx.exception.found, AccountType.Transactional)
+                self.assertIs(ctx.exception.found, AccountType.NumberedSubaccount)
             self.assertTrue(trevokeyless.is_keyless_address(address, ss58_format=SS58_FORMAT))
             self.assertEqual(
-                trevokeyless.decode_transactional_account_id(info.account_id),
-                (app_agent_id, ta_id),
+                trevokeyless.decode_numbered_subaccount_account_id(info.account_id),
+                (workspace_id, numbered_subaccount_id),
             )
 
-    def test_prop_named_roundtrip(self: "TestRoundTripProperties") -> None:
+    def test_prop_named_subaccount_roundtrip(self: "TestRoundTripProperties") -> None:
         rng = _Rng(0x5EED0003)
         for _ in range(self.ITERATIONS):
-            app_agent_id = trevokeyless.AppAgentId(rng.next_u32())
+            workspace_id = trevokeyless.WorkspaceId(rng.next_u32())
             name = _random_name(rng)
-            address = trevokeyless.encode_named_address(
-                app_agent_id=app_agent_id,
+            address = trevokeyless.encode_named_subaccount_address(
+                workspace_id=workspace_id,
                 account_name=name,
                 ss58_format=SS58_FORMAT,
             )
             info = trevokeyless.decode_address(address, ss58_format=SS58_FORMAT)
-            assert isinstance(info, trevokeyless.NamedAccountInfo)  # noqa: S101 - isinstance narrowing for mypy
-            self.assertEqual((info.app_agent_id, info.account_name), (app_agent_id, name))
+            assert isinstance(info, trevokeyless.NamedSubaccountInfo)  # noqa: S101 - isinstance narrowing for mypy
+            self.assertEqual((info.workspace_id, info.account_name), (workspace_id, name))
             self.assertEqual(
-                trevokeyless.decode_named_address(address, ss58_format=SS58_FORMAT),
-                (app_agent_id, name),
+                trevokeyless.decode_named_subaccount_address(address, ss58_format=SS58_FORMAT),
+                (workspace_id, name),
             )
             for decode, expected in (
-                (trevokeyless.decode_app_agent_address, AccountType.AppAgent),
-                (trevokeyless.decode_transactional_address, AccountType.Transactional),
+                (trevokeyless.decode_workspace_primary_address, AccountType.Primary),
+                (trevokeyless.decode_numbered_subaccount_address, AccountType.NumberedSubaccount),
             ):
                 with self.assertRaises(AccountTypeMismatchError) as ctx:
                     decode(address, ss58_format=SS58_FORMAT)
                 self.assertIs(ctx.exception.expected, expected)
-                self.assertIs(ctx.exception.found, AccountType.Named)
+                self.assertIs(ctx.exception.found, AccountType.NamedSubaccount)
             self.assertTrue(trevokeyless.is_keyless_address(address, ss58_format=SS58_FORMAT))
             self.assertEqual(
-                trevokeyless.decode_named_account_id(info.account_id),
-                (app_agent_id, name),
+                trevokeyless.decode_named_subaccount_account_id(info.account_id),
+                (workspace_id, name),
             )
 
 
@@ -202,14 +204,16 @@ class TestClassificationProperties(unittest.TestCase):
         # position) consumes the 0x5EED_0005 stream exactly like the Rust test.
         rng = _Rng(0x5EED0005)
         accounts = [
-            trevokeyless.encode_app_agent_address(trevokeyless.AppAgentId(rng.next_u32()), ss58_format=SS58_FORMAT),
-            trevokeyless.encode_transactional_address(
-                app_agent_id=trevokeyless.AppAgentId(rng.next_u32()),
-                ta_id=trevokeyless.TransactionalId(rng.next_u32()),
+            trevokeyless.encode_workspace_primary_address(
+                trevokeyless.WorkspaceId(rng.next_u32()), ss58_format=SS58_FORMAT
+            ),
+            trevokeyless.encode_numbered_subaccount_address(
+                workspace_id=trevokeyless.WorkspaceId(rng.next_u32()),
+                numbered_subaccount_id=trevokeyless.NumberedSubaccountId(rng.next_u32()),
                 ss58_format=SS58_FORMAT,
             ),
-            trevokeyless.encode_named_address(
-                app_agent_id=trevokeyless.AppAgentId(rng.next_u32()),
+            trevokeyless.encode_named_subaccount_address(
+                workspace_id=trevokeyless.WorkspaceId(rng.next_u32()),
                 account_name=_random_name(rng),
                 ss58_format=SS58_FORMAT,
             ),
@@ -237,8 +241,8 @@ class TestClassificationProperties(unittest.TestCase):
         for _ in range(300):
             name = _random_name(rng)
             self.assertEqual(len(name), 10)
-            trevokeyless.encode_named_address(
-                app_agent_id=trevokeyless.AppAgentId(1),
+            trevokeyless.encode_named_subaccount_address(
+                workspace_id=trevokeyless.WorkspaceId(1),
                 account_name=name,
                 ss58_format=SS58_FORMAT,
             )
@@ -249,8 +253,8 @@ class TestClassificationProperties(unittest.TestCase):
             # untyped caller — to prove the encoder itself re-validates the name at runtime.
             bad = name[:position] + "@" + name[position + 1 :]
             with self.assertRaisesRegex(ValueError, "^Account name contains invalid characters$"):
-                trevokeyless.encode_named_address(
-                    app_agent_id=trevokeyless.AppAgentId(1),
+                trevokeyless.encode_named_subaccount_address(
+                    workspace_id=trevokeyless.WorkspaceId(1),
                     account_name=bad,  # type: ignore[arg-type]
                     ss58_format=SS58_FORMAT,
                 )

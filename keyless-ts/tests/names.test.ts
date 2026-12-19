@@ -2,11 +2,11 @@ import type { AccountName } from "../src/keyless";
 import {
   AccountNameError,
   accountName,
-  appAgentId,
-  encodeNamedAddress,
+  workspaceId,
+  encodeNamedSubaccountAddress,
   isAccountName,
-  isAppAgentId,
-  isTransactionalId,
+  isWorkspaceId,
+  isNumberedSubaccountId,
   U32_MAX,
 } from "../src/keyless";
 
@@ -22,8 +22,8 @@ describe("Account name", () => {
     ];
     for (const name of valid_names) {
       expect(() =>
-        encodeNamedAddress({
-          appAgentId: appAgentId(123),
+        encodeNamedSubaccountAddress({
+          workspaceId: workspaceId(123),
           accountName: accountName(name),
           ss58Format: ss58_format,
         }),
@@ -45,8 +45,8 @@ describe("Account name", () => {
     for (let i = 0; i < invalid_names.length; i++) {
       let thrown: unknown;
       try {
-        encodeNamedAddress({
-          appAgentId: appAgentId(123),
+        encodeNamedSubaccountAddress({
+          workspaceId: workspaceId(123),
           accountName: invalid_names[i] as AccountName,
           ss58Format: ss58_format,
         });
@@ -64,8 +64,8 @@ describe("Account name", () => {
     for (let i = 0; i < invalidLengthNames.length; i++) {
       let thrown: unknown;
       try {
-        encodeNamedAddress({
-          appAgentId: appAgentId(123),
+        encodeNamedSubaccountAddress({
+          workspaceId: workspaceId(123),
           accountName: invalidLengthNames[i] as AccountName,
           ss58Format: ss58_format,
         });
@@ -85,7 +85,7 @@ describe("Account name", () => {
     // on the UTF-8 *byte* length of the name (Rust's AccountName::new takes &[u8]), not
     // on JavaScript's UTF-16 code-unit count. Non-ASCII names are rejected either way,
     // but the two rules disagree on the *kind*, which is a pinned cross-language
-    // contract (the named_invalid_encode fixture group carries an error_kind per name).
+    // contract (the named_subaccount_invalid_encode fixture group carries an error_kind per name).
     const cases: [string, string][] = [
       ["héllo12345", "InvalidLength"], // 11 UTF-8 bytes, 10 UTF-16 units
       ["café12345", "InvalidCharacter"], // 10 UTF-8 bytes, 9 UTF-16 units
@@ -96,8 +96,8 @@ describe("Account name", () => {
     cases.forEach(([name, kind]) => {
       let thrown: unknown;
       try {
-        encodeNamedAddress({
-          appAgentId: appAgentId(123),
+        encodeNamedSubaccountAddress({
+          workspaceId: workspaceId(123),
           accountName: name as AccountName,
           ss58Format: ss58_format,
         });
@@ -113,8 +113,8 @@ describe("Account name", () => {
 });
 
 describe("accountName()", () => {
-  // The branding factory: the counterpart of appAgentId()/transactionalId() for the
-  // Named account name. It validates once, at the point the name enters the type system,
+  // The branding factory: the counterpart of workspaceId()/numberedSubaccountId() for the
+  // named subaccount name. It validates once, at the point the name enters the type system,
   // so an unvalidated string cannot reach an encoder.
 
   it("accepts a valid name and returns it unchanged", () => {
@@ -217,8 +217,8 @@ describe("Non-throwing type guards", () => {
     }
   });
 
-  it("isAppAgentId and isTransactionalId narrow exactly a valid u32", () => {
-    for (const guard of [isAppAgentId, isTransactionalId]) {
+  it("isWorkspaceId and isNumberedSubaccountId narrow exactly a valid u32", () => {
+    for (const guard of [isWorkspaceId, isNumberedSubaccountId]) {
       expect(guard(0)).toBe(true);
       expect(guard(123)).toBe(true);
       expect(guard(U32_MAX)).toBe(true);

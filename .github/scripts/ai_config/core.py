@@ -9,7 +9,7 @@ import subprocess
 import sys
 from pathlib import Path, PurePosixPath
 
-from .common import frontmatter, load_toml, repository_paths, run_python_help, skill_metadata
+from .common import frontmatter, load_toml, repository_paths, run_python_help
 from .evaluations import validate_evaluations
 
 POLICY_HASHES = {
@@ -170,15 +170,18 @@ def validate_skill(root: Path, directory: Path) -> list[str]:  # noqa: C901, PLR
         errors.append(f"canonical skill name must match directory: {relative}/SKILL.md")
     if not scalars.get("description"):
         errors.append(f"canonical skill needs a description: {relative}/SKILL.md")
-    metadata, metadata_errors = skill_metadata(scalars.get("metadata", ""), relative / "SKILL.md")
-    errors.extend(metadata_errors)
-    if metadata is not None:
+    metadata = scalars.get("metadata")
+    if not isinstance(metadata, dict):
+        errors.append(f"canonical skill must declare metadata: {relative}/SKILL.md")
+    else:
         if set(metadata) != {"authority", "review_guard"}:
             errors.append(f"canonical skill metadata fields are invalid: {relative}/SKILL.md")
         if metadata.get("authority") not in ALLOWED_AUTHORITIES:
             errors.append(f"canonical skill authority is invalid: {relative}/SKILL.md")
         if metadata.get("review_guard") not in ALLOWED_GUARDS:
             errors.append(f"canonical skill review_guard is invalid: {relative}/SKILL.md")
+        elif metadata.get("authority") == "review-only" and metadata.get("review_guard") != "required-at-top-level":
+            errors.append(f"review-only skill requires a top-level guard: {relative}/SKILL.md")
     for composed in COMPOSED_SKILL.findall(body):
         if not (root / ".agents/skills" / composed / "SKILL.md").is_file():
             errors.append(f"canonical skill composes missing skill ({composed}): {relative}/SKILL.md")

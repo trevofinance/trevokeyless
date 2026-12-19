@@ -1,17 +1,17 @@
 schema_version = 1
 adapter = "claude"
-client_version = "UNAVAILABLE"
-recorded_at = "2026-08-24"
-input_digest = "sha256:38812dcbb452801e3bde1d792af20fb89025d0808141f0251ea0958de2b53d8d"
+client_version = "Claude Code 2.1.341"
+recorded_at = "2026-12-19"
+input_digest = "sha256:05e32d6725acd61a3f3e514f266bba8e11e3bac29e4412f20b254fdea9d434e3"
 
 [probe.root_context]
 result = "NOT_RUN"
-summary = "Claude Code was unavailable, so no fresh account-backed root probe was run."
+summary = "The provider denied account access before a fresh root session could run."
 
 [probe.nested_context]
 result = "NOT_RUN"
-summary = "Claude Code was unavailable, so no fresh account-backed nested probe was run."
+summary = "The provider denied account access before a fresh Python package session could run."
 
 [probe.portable_skill]
 result = "NOT_RUN"
-summary = "Claude Code was unavailable, so no fresh account-backed skill probe was run."
+summary = "The provider denied account access before the portable skill could be exercised."
