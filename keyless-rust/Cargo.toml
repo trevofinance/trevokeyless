@@ -78,7 +78,7 @@ serde = { version = "1.0", default-features = false, features = ["alloc", "deriv
 
 [dev-dependencies]
 array-bytes = { version = "9.3.0", default-features = true }
-serde_json = { version = "1.0", default-features = true }
+serde_json = { version = "1.0.157", default-features = true }
 serde_test = "1.0.177"
 
 # Generates the cross-language conformance fixture `conformance/vectors.json` consumed by
