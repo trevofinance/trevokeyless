@@ -1,8 +1,11 @@
+import { transformSync } from "@babel/core";
+import transformClasses from "@babel/plugin-transform-classes";
 import { build } from "esbuild";
 import { chromium } from "playwright";
 import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
-import { resolve } from "node:path";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
 
@@ -208,18 +211,37 @@ async function checkHermesRuntime() {
     throw new Error(`Hermes executable not found: ${hermesBinary}`);
   }
   const source = await bundle(targets.reactNative, "es2015");
-  const result = spawnSync(hermesBinary, [], {
-    encoding: "utf8",
-    input: source,
-    maxBuffer: 10 * 1024 * 1024,
-  });
-  if (result.error) {
-    throw result.error;
+  // The bundled Hermes parser needs classes lowered, as in a React Native build.
+  const code = transformSync(source, {
+    babelrc: false,
+    configFile: false,
+    plugins: [transformClasses],
+  })?.code;
+  if (!code) {
+    throw new Error("Babel did not produce a Hermes smoke script");
   }
-  if (result.status !== 0 || !result.stdout.includes(smokeMarker)) {
-    throw new Error(
-      `Hermes runtime check failed (exit ${String(result.status)}):\n${result.stderr || result.stdout}`,
-    );
+  const directory = mkdtempSync(join(tmpdir(), "trevokeyless-hermes-"));
+  try {
+    // A filename selects script mode and keeps multiline statements together.
+    const script = join(directory, "smoke.js");
+    writeFileSync(script, code, "utf8");
+    const result = spawnSync(hermesBinary, [script], {
+      encoding: "utf8",
+      maxBuffer: 10 * 1024 * 1024,
+    });
+    if (result.error) {
+      throw result.error;
+    }
+    if (
+      result.status !== 0 ||
+      !result.stdout.split(/\r?\n/).includes(smokeMarker)
+    ) {
+      throw new Error(
+        `Hermes runtime check failed (exit ${String(result.status)}):\n${result.stderr || result.stdout}`,
+      );
+    }
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
   }
   const version = spawnSync(hermesBinary, ["-version"], { encoding: "utf8" });
   if (version.error || version.status !== 0) {
