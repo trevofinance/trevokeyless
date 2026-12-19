@@ -9,14 +9,14 @@
 #   pip-compile --allow-unsafe --generate-hashes --strip-extras \
 #     --output-file=requirements-dev.txt requirements-dev.in
 build==1.6.1
-mypy==2.3.0
-packaging==26.2
+mypy==2.4.1
+packaging==26.4
 pip==26.3.1
 pip-tools==7.7.0
-ruff==0.15.21
+ruff==0.17.7
 setuptools==84.2.1
-twine==6.2.0
-wheel==0.47.0
+twine==7.0.0
+wheel==0.48.0
 
 # Transitive dependencies of the tools above that pip-compile cannot see, and why they
 # have to be named here.
@@ -33,7 +33,7 @@ wheel==0.47.0
 # Re-check this list whenever a tool above changes its dependencies.
 backports.tarfile==1.2.0  # Python < 3.12; via twine -> keyring -> jaraco.context
 colorama==0.4.6  # Windows; via build
-importlib-metadata==9.0.0  # Python < 3.12; via twine -> keyring
+importlib-metadata==10.2.0  # Python < 3.12; via twine -> keyring
 pywin32-ctypes==0.2.3  # Windows; via twine -> keyring
-tomli==2.4.1  # Python < 3.11; via build and pip-tools, and used by the artifact checker
-zipp==4.1.0  # Python < 3.12; via importlib-metadata
+tomli==2.5.0  # Python < 3.11; via build and pip-tools, and used by the artifact checker
+zipp==4.1.2  # Python < 3.12; via importlib-metadata
