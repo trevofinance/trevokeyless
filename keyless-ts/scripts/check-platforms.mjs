@@ -21,7 +21,7 @@ const packageRoot = packageArgument
 
 const smokeMarker = "__TREVO_KEYLESS_SMOKE_OK__";
 
-// The transactional address for appAgentId=123, taId=7 in the default SS58 format
+// The numbered subaccount address for workspaceId=123, numberedSubaccountId=7 in the default SS58 format
 // (5335, Trevo Asset Hub). Pinned from the Rust source of truth — the same encoding the
 // conformance fixture is generated from — and asserted verbatim below.
 //
@@ -31,30 +31,31 @@ const smokeMarker = "__TREVO_KEYLESS_SMOKE_OK__";
 // That is precisely the class of bug this browser/Hermes check exists to catch.
 const goldenAddress = "ttowKp8AmayDzZndoxrpir8aoWExipuzTu9WFEimiRp9XdH85";
 
-// The Named path is the one built from platform-sensitive constructs — the iterator spread of
+// The NamedSubaccount path is the one built from platform-sensitive constructs — the iterator spread of
 // a Uint8Array in String.fromCharCode(...nameBytes), Uint8Array.from(name, ...), and a per-byte
-// RegExp — none of which the Transactional golden above exercises. decodeAccountId
+// RegExp — none of which the NumberedSubaccount golden above exercises. decodeAccountId
 // (hex parsing, no SS58) is likewise never otherwise run outside Node. Both goldens are the
-// Rust source of truth's output for AppAgent 123 / name "Treasury-1".
-const goldenNamedAddress = "ttowKp8Amr7CWoMKAJY3HB7jTYkNwtizyuK85oxmPzeH3EQzx";
-const goldenNamedAccountId =
+// Rust source of truth's output for Primary 123 / name "Treasury-1".
+const goldenNamedSubaccountAddress =
+  "ttowKp8Amr7CWoMKAJY3HB7jTYkNwtizyuK85oxmPzeH3EQzx";
+const goldenNamedSubaccountAccountId =
   "0x7b0000000354726561737572792d31fb632a3b888b21fa1146108d0912111e7e";
 const goldenAccountName = "Treasury-1";
 
 const smokeSource = `
   import {
     AccountType,
-    appAgentId,
-    transactionalId,
-    encodeTransactionalAddress,
-    encodeNamedAddress,
+    workspaceId,
+    numberedSubaccountId,
+    encodeNumberedSubaccountAddress,
+    encodeNamedSubaccountAddress,
     decodeAddress,
     decodeAccountId,
   } from "@trevofinance/trevokeyless";
 
-  const address = encodeTransactionalAddress({
-    appAgentId: appAgentId(123),
-    taId: transactionalId(7),
+  const address = encodeNumberedSubaccountAddress({
+    workspaceId: workspaceId(123),
+    numberedSubaccountId: numberedSubaccountId(7),
   });
   if (address !== ${JSON.stringify(goldenAddress)}) {
     throw new Error(
@@ -66,43 +67,43 @@ const smokeSource = `
   }
   const decoded = decodeAddress(address);
   if (
-    decoded.accountType !== AccountType.Transactional ||
-    decoded.appAgentId !== 123 ||
-    decoded.taId !== 7
+    decoded.accountType !== AccountType.NumberedSubaccount ||
+    decoded.workspaceId !== 123 ||
+    decoded.numberedSubaccountId !== 7
   ) {
     throw new Error("platform bundle round-trip failed");
   }
 
-  const namedAddress = encodeNamedAddress({
-    appAgentId: appAgentId(123),
+  const namedSubaccountAddress = encodeNamedSubaccountAddress({
+    workspaceId: workspaceId(123),
     accountName: ${JSON.stringify(goldenAccountName)},
   });
-  if (namedAddress !== ${JSON.stringify(goldenNamedAddress)}) {
+  if (namedSubaccountAddress !== ${JSON.stringify(goldenNamedSubaccountAddress)}) {
     throw new Error(
-      "platform bundle encoded the wrong Named address: expected " +
-        ${JSON.stringify(goldenNamedAddress)} +
+      "platform bundle encoded the wrong NamedSubaccount address: expected " +
+        ${JSON.stringify(goldenNamedSubaccountAddress)} +
         ", got " +
-        namedAddress,
+        namedSubaccountAddress,
     );
   }
-  const decodedName = decodeAddress(namedAddress);
+  const decodedName = decodeAddress(namedSubaccountAddress);
   if (
-    decodedName.accountType !== AccountType.Named ||
-    decodedName.appAgentId !== 123 ||
+    decodedName.accountType !== AccountType.NamedSubaccount ||
+    decodedName.workspaceId !== 123 ||
     decodedName.accountName !== ${JSON.stringify(goldenAccountName)}
   ) {
-    throw new Error("platform bundle Named round-trip failed");
+    throw new Error("platform bundle NamedSubaccount round-trip failed");
   }
-  if (decodedName.accountId !== ${JSON.stringify(goldenNamedAccountId)}) {
+  if (decodedName.accountId !== ${JSON.stringify(goldenNamedSubaccountAccountId)}) {
     throw new Error(
-      "platform bundle produced the wrong Named account id: got " +
+      "platform bundle produced the wrong named subaccount id: got " +
         decodedName.accountId,
     );
   }
 
-  const fromAccountId = decodeAccountId(${JSON.stringify(goldenNamedAccountId)});
+  const fromAccountId = decodeAccountId(${JSON.stringify(goldenNamedSubaccountAccountId)});
   if (
-    fromAccountId.accountType !== AccountType.Named ||
+    fromAccountId.accountType !== AccountType.NamedSubaccount ||
     fromAccountId.accountName !== ${JSON.stringify(goldenAccountName)} ||
     fromAccountId.address !== null
   ) {

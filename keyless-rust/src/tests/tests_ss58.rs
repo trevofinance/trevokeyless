@@ -16,20 +16,20 @@ fn alice() -> AccountId32 {
 fn test_to_ss58check_trevo_format() {
     // Vectors shared with the Python and TypeScript test suites.
     assert_eq!(
-        encode_app_agent_account(AppAgentId::new(123)).to_ss58check(),
+        encode_workspace_primary_account(WorkspaceId::new(123)).to_ss58check(),
         "ttowKp8AmQuGfbBGikG2pbdYNnErhHRaLrdktJeZEfJVeVnTp"
     );
     assert_eq!(
-        encode_transactional_account(TransactionalAccountIdentifiers::new(
-            AppAgentId::new(123),
-            TransactionalId::new(456),
+        encode_numbered_subaccount(NumberedSubaccountIdentifiers::new(
+            WorkspaceId::new(123),
+            NumberedSubaccountId::new(456),
         ))
         .to_ss58check(),
         "ttowKp8AmjjQh4GoN7xMiQWwVyyrU1Pu7GRf5HxFmV5t43TXG"
     );
     assert_eq!(
-        encode_named_account(NamedAccountIdentifiers::new(
-            AppAgentId::new(123),
+        encode_named_subaccount(NamedSubaccountIdentifiers::new(
+            WorkspaceId::new(123),
             AccountName::new(b"example123").unwrap(),
         ))
         .to_ss58check(),
@@ -51,7 +51,7 @@ fn test_to_ss58check_with_version_single_byte_prefix() {
 fn test_from_ss58check() {
     assert_eq!(AccountId32::from_ss58check(ALICE_TREVO).unwrap(), alice());
 
-    let account = encode_app_agent_account(AppAgentId::new(123));
+    let account = encode_workspace_primary_account(WorkspaceId::new(123));
     assert_eq!(
         AccountId32::from_ss58check(&account.to_ss58check()).unwrap(),
         account
@@ -74,7 +74,7 @@ fn test_from_ss58check_with_version() {
 fn test_round_trip_format_boundaries() {
     // Cover both prefix encodings: single-byte (0, 63) and two-byte (64, 16383).
     // Formats 46 and 47 are reserved and tested separately.
-    let account = encode_app_agent_account(AppAgentId::new(u32::MAX));
+    let account = encode_workspace_primary_account(WorkspaceId::new(u32::MAX));
     for format in [0u16, 1, 42, 63, 64, 5335, 16383] {
         let address = account.to_ss58check_with_version(format).unwrap();
         assert_eq!(
@@ -193,7 +193,7 @@ fn test_decode_rejects_surrounding_whitespace() {
     // the account: any whitespace is outside the base58 alphabet and must be rejected.
     // (Pinned cross-language by the `ss58_invalid` conformance vectors; permissive
     // decoders such as python base58 historically right-stripped their input.)
-    let address = encode_app_agent_account(AppAgentId::new(123)).to_ss58check();
+    let address = encode_workspace_primary_account(WorkspaceId::new(123)).to_ss58check();
     for spelling in [
         format!("{address} "),
         format!(" {address}"),

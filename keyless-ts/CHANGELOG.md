@@ -4,6 +4,32 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 package follows [semantic versioning](https://semver.org). The byte encoding itself is
 frozen and never changes at any version.
 
+## [3.0.0] — 2026-12-19
+
+### Breaking changes
+
+The three keyless account types now use the Workspace vocabulary. This major release
+removes the previous API names. Encoded account bytes and SS58 address strings are
+identical to 2.0.0.
+
+| 2.x                                                                                        | 3.x                                                                                                                                              |
+| ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `AppAgentId`, `TransactionalId`                                                            | `WorkspaceId`, `NumberedSubaccountId`                                                                                                            |
+| `appAgentId()`, `transactionalId()`                                                        | `workspaceId()`, `numberedSubaccountId()`                                                                                                        |
+| `isAppAgentId`, `isTransactionalId`                                                        | `isWorkspaceId`, `isNumberedSubaccountId`                                                                                                        |
+| `appAgentId`, `taId` (properties)                                                          | `workspaceId`, `numberedSubaccountId`                                                                                                            |
+| `AppAgent`, `Transactional`, `Named`                                                       | `Primary`, `NumberedSubaccount`, `NamedSubaccount`                                                                                               |
+| `AppAgentAccountInfo`, `TransactionalAccountInfo`, `NamedAccountInfo`                      | `WorkspacePrimaryAccountInfo`, `NumberedSubaccountInfo`, `NamedSubaccountInfo`                                                                   |
+| `AppAgentAccountIdentifiers`, `TransactionalAccountIdentifiers`, `NamedAccountIdentifiers` | `WorkspacePrimaryAccountIdentifiers`, `NumberedSubaccountIdentifiers`, `NamedSubaccountIdentifiers`                                              |
+| `AppAgentAddressOptions`, `TransactionalAddressOptions`, `NamedAddressOptions`             | `WorkspacePrimaryAddressOptions`, `NumberedSubaccountAddressOptions`, `NamedSubaccountAddressOptions`                                            |
+| `DecodedTransactionalAddress`, `DecodedNamedAddress`                                       | `DecodedNumberedSubaccountAddress`, `DecodedNamedSubaccountAddress`                                                                              |
+| `encodeAppAgentAddress`, `encodeTransactionalAddress`, `encodeNamedAddress`                | `encodeWorkspacePrimaryAddress`, `encodeNumberedSubaccountAddress`, `encodeNamedSubaccountAddress` (also for `decode` and the `AccountId` forms) |
+
+The discriminant constants now use `WORKSPACE_PRIMARY_ACCOUNT_IDENTIFIER`,
+`NUMBERED_SUBACCOUNT_IDENTIFIER`, and `NAMED_SUBACCOUNT_IDENTIFIER`. Match
+`AccountTypeMismatchError` on the updated enum values in `expected` and `found`.
+The cross-realm error brand namespace uses major version 3.
+
 ## [2.0.0] — 2026-07-21
 
 Everything below is the delta against 1.0.0, the previous — and only other — release of

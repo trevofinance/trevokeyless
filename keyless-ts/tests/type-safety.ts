@@ -3,37 +3,40 @@ import type { BlockchainAccountInfo, RegularAccountInfo } from "../src/keyless";
 import {
   AccountType,
   accountName,
-  appAgentId,
+  workspaceId,
   decodeAccountId,
   decodeAddress,
-  encodeAppAgentAccountId,
-  encodeAppAgentAddress,
-  encodeNamedAddress,
-  encodeTransactionalAddress,
-  transactionalId,
+  encodeWorkspacePrimaryAccountId,
+  encodeWorkspacePrimaryAddress,
+  encodeNamedSubaccountAddress,
+  encodeNumberedSubaccountAddress,
+  numberedSubaccountId,
 } from "../src/keyless";
 
-const aaId = appAgentId(123);
-const txId = transactionalId(7);
+const workspace = workspaceId(123);
+const subaccountNumber = numberedSubaccountId(7);
 const name = accountName("Treasury-1");
 
-encodeAppAgentAddress({ appAgentId: aaId });
-encodeTransactionalAddress({ appAgentId: aaId, taId: txId });
-encodeNamedAddress({ appAgentId: aaId, accountName: name });
+encodeWorkspacePrimaryAddress({ workspaceId: workspace });
+encodeNumberedSubaccountAddress({
+  workspaceId: workspace,
+  numberedSubaccountId: subaccountNumber,
+});
+encodeNamedSubaccountAddress({ workspaceId: workspace, accountName: name });
 
-encodeNamedAddress({
-  appAgentId: aaId,
+encodeNamedSubaccountAddress({
+  workspaceId: workspace,
   // @ts-expect-error An unvalidated string must not be accepted as an AccountName.
   accountName: "Treasury-1",
 });
 
-// @ts-expect-error A TransactionalId must not be accepted as an AppAgentId.
-encodeAppAgentAddress({ appAgentId: txId });
-encodeTransactionalAddress({
-  // @ts-expect-error Object fields preserve the distinct AppAgentId brand.
-  appAgentId: txId,
-  // @ts-expect-error Object fields preserve the distinct TransactionalId brand.
-  taId: aaId,
+// @ts-expect-error A NumberedSubaccountId must not be accepted as a WorkspaceId.
+encodeWorkspacePrimaryAddress({ workspaceId: subaccountNumber });
+encodeNumberedSubaccountAddress({
+  // @ts-expect-error Object fields preserve the distinct WorkspaceId brand.
+  workspaceId: subaccountNumber,
+  // @ts-expect-error Object fields preserve the distinct NumberedSubaccountId brand.
+  numberedSubaccountId: workspace,
 });
 
 const regular: RegularAccountInfo = {
@@ -49,27 +52,29 @@ const invalidRegular: RegularAccountInfo = {
   address: null,
   accountId: `0x${"00".repeat(32)}`,
   accountType: AccountType.Regular,
-  // @ts-expect-error Regular account info cannot carry an AppAgent identifier.
-  appAgentId: aaId,
+  // @ts-expect-error Regular account info cannot carry a Workspace ID.
+  workspaceId: workspace,
 };
 void invalidRegular;
 
 declare const decoded: BlockchainAccountInfo;
-if (decoded.accountType === AccountType.AppAgent) {
-  void decoded.appAgentId;
-  // @ts-expect-error An AppAgent variant cannot carry a Transactional identifier.
-  void decoded.taId;
+if (decoded.accountType === AccountType.Primary) {
+  void decoded.workspaceId;
+  // @ts-expect-error A Primary variant cannot carry a numbered subaccount ID.
+  void decoded.numberedSubaccountId;
 }
 
 // The address is a hard invariant of the entry point, not something callers test for.
 // decodeAddress always has one; decodeAccountId never does.
-const fromAddress = decodeAddress(encodeAppAgentAddress({ appAgentId: aaId }));
+const fromAddress = decodeAddress(
+  encodeWorkspacePrimaryAddress({ workspaceId: workspace }),
+);
 // No null check, and no non-null assertion, is needed: it is a string.
 const addressLength: number = fromAddress.address.length;
 void addressLength;
 
 const fromAccountId = decodeAccountId(
-  encodeAppAgentAccountId({ appAgentId: aaId }),
+  encodeWorkspacePrimaryAccountId({ workspaceId: workspace }),
 );
 // ...and here it is always null, so reading a string property off it is an error.
 // @ts-expect-error decodeAccountId results never carry an address.

@@ -6,18 +6,18 @@ import {
   ParseAccountIdError,
   Ss58Error,
   accountName,
-  appAgentId,
+  workspaceId,
   decodeAccountId,
   decodeAddress,
   decodeAddressWithFormat,
-  decodeAppAgentAccountId,
-  decodeNamedAccountId,
-  decodeTransactionalAccountId,
-  encodeAppAgentAccountId,
+  decodeWorkspacePrimaryAccountId,
+  decodeNamedSubaccountAccountId,
+  decodeNumberedSubaccountAccountId,
+  encodeWorkspacePrimaryAccountId,
   encodeAddress,
-  encodeNamedAccountId,
-  encodeTransactionalAccountId,
-  transactionalId,
+  encodeNamedSubaccountAccountId,
+  encodeNumberedSubaccountAccountId,
+  numberedSubaccountId,
 } from "../dist/esm/keyless.js";
 
 const path = process.argv[2];
@@ -31,9 +31,9 @@ if (!path) {
 
 const accountTypeNames = {
   [AccountType.Regular]: "Regular",
-  [AccountType.AppAgent]: "AppAgent",
-  [AccountType.Transactional]: "Transactional",
-  [AccountType.Named]: "Named",
+  [AccountType.Primary]: "Primary",
+  [AccountType.NumberedSubaccount]: "NumberedSubaccount",
+  [AccountType.NamedSubaccount]: "NamedSubaccount",
 };
 
 function normalizedInfo(info, ss58Format) {
@@ -42,8 +42,9 @@ function normalizedInfo(info, ss58Format) {
     format: ss58Format,
     account_id: info.accountId,
     account_type: accountTypeNames[info.accountType],
-    app_agent_id: "appAgentId" in info ? info.appAgentId : null,
-    ta_id: "taId" in info ? info.taId : null,
+    workspace_id: "workspaceId" in info ? info.workspaceId : null,
+    numbered_subaccount_id:
+      "numberedSubaccountId" in info ? info.numberedSubaccountId : null,
     account_name: "accountName" in info ? info.accountName : null,
   };
 }
@@ -61,21 +62,23 @@ function normalizedError(error) {
 }
 
 function encodeResult(testCase) {
-  const aaId = appAgentId(testCase.app_agent_id);
+  const workspace = workspaceId(testCase.workspace_id);
   let accountId;
   switch (testCase.kind) {
-    case "app_agent":
-      accountId = encodeAppAgentAccountId({ appAgentId: aaId });
+    case "primary":
+      accountId = encodeWorkspacePrimaryAccountId({ workspaceId: workspace });
       break;
-    case "transactional":
-      accountId = encodeTransactionalAccountId({
-        appAgentId: aaId,
-        taId: transactionalId(testCase.ta_id),
+    case "numbered_subaccount":
+      accountId = encodeNumberedSubaccountAccountId({
+        workspaceId: workspace,
+        numberedSubaccountId: numberedSubaccountId(
+          testCase.numbered_subaccount_id,
+        ),
       });
       break;
-    case "named":
-      accountId = encodeNamedAccountId({
-        appAgentId: aaId,
+    case "named_subaccount":
+      accountId = encodeNamedSubaccountAccountId({
+        workspaceId: workspace,
         accountName: testCase.account_name,
       });
       break;
@@ -88,8 +91,9 @@ function encodeResult(testCase) {
     account_id: accountId,
     address: encodeAddress(accountId, testCase.format),
     account_type: accountTypeNames[info.accountType],
-    app_agent_id: "appAgentId" in info ? info.appAgentId : null,
-    ta_id: "taId" in info ? info.taId : null,
+    workspace_id: "workspaceId" in info ? info.workspaceId : null,
+    numbered_subaccount_id:
+      "numberedSubaccountId" in info ? info.numberedSubaccountId : null,
     account_name: "accountName" in info ? info.accountName : null,
   };
 }
@@ -128,8 +132,8 @@ function nameResult(testCase) {
   try {
     result = {
       status: "ok",
-      account_id: encodeNamedAccountId({
-        appAgentId: appAgentId(testCase.app_agent_id),
+      account_id: encodeNamedSubaccountAccountId({
+        workspaceId: workspaceId(testCase.workspace_id),
         accountName: accountName(testCase.name),
       }),
     };
@@ -186,14 +190,21 @@ function classifyResult(testCase) {
     info: {
       account_id: info.accountId,
       account_type: accountTypeNames[info.accountType],
-      app_agent_id: "appAgentId" in info ? info.appAgentId : null,
-      ta_id: "taId" in info ? info.taId : null,
+      workspace_id: "workspaceId" in info ? info.workspaceId : null,
+      numbered_subaccount_id:
+        "numberedSubaccountId" in info ? info.numberedSubaccountId : null,
       account_name: "accountName" in info ? info.accountName : null,
     },
     typed: {
-      app_agent: typedResult(decodeAppAgentAccountId, testCase.hex),
-      transactional: typedResult(decodeTransactionalAccountId, testCase.hex),
-      named: typedResult(decodeNamedAccountId, testCase.hex),
+      primary: typedResult(decodeWorkspacePrimaryAccountId, testCase.hex),
+      numbered_subaccount: typedResult(
+        decodeNumberedSubaccountAccountId,
+        testCase.hex,
+      ),
+      named_subaccount: typedResult(
+        decodeNamedSubaccountAccountId,
+        testCase.hex,
+      ),
     },
   };
 }

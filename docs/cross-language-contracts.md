@@ -7,7 +7,7 @@ These rules are observable behavior. Do not change one implementation unilateral
 - Only the SS58 address and raw account id (`0x` plus 64 hexadecimal characters,
   normalized to lowercase) are interchange formats. Decoded object shapes are
   language-specific.
-- Account type values are `Regular=0`, `AppAgent=1`, `Transactional=2`, and `Named=3`.
+- Account type values are `Regular=0`, `Primary=1`, `NumberedSubaccount=2`, and `NamedSubaccount=3`.
   The keyless values are the discriminant at byte `[4]`.
 - Rust uses *account* for APIs operating on `AccountId32`; Python and TypeScript use
   *address* for APIs operating on SS58 strings. This naming split is deliberate.

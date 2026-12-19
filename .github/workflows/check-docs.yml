@@ -59,6 +59,29 @@ jobs:
           fi
           echo "No stale renamed-symbol references found."
 
+      - name: No references to pre-3.0 account names (outside changelogs)
+        run: |
+          read -r api_names <<'PATTERN'
+          (^|[^[:alnum:]_])(AppAgent(Id|AccountIdentifiers|AccountInfo|AddressOptions)?|Transactional(Id|AccountIdentifiers|AccountInfo|AddressOptions)|Named(AccountIdentifiers|AccountInfo|AddressOptions)|Decoded(Transactional|Named)Address|APP_AGENT_ACCOUNT_IDENTIFIER|TRANSACTIONAL_ACCOUNT_IDENTIFIER|NAMED_ACCOUNT_IDENTIFIER|app_agent(_id)?|ta_id|named_invalid_encode|appAgentId|taId|transactionalId|is_(app_agent|transactional)_id|is(AppAgent|Transactional)Id|(encode|decode)_(app_agent|transactional|named)_(account(_id)?|address)|(encode|decode)(AppAgent|Transactional|Named)(AccountId|Address))([^[:alnum:]_]|$)
+          PATTERN
+          read -r variant_names <<'PATTERN'
+          (::|[.])(Transactional|Named)([^[:alnum:]_]|$)|["'`](Transactional|Named|transactional|named)["'`]|^[[:space:]]*(Transactional|Named)[[:space:]]*(=|:|,|\{)
+          PATTERN
+          retired_terms='(^|[^[:alnum:]_])([Aa]pp[ -][Aa]gent|[Aa]pplication[ -][Aa]gent)([^[:alnum:]_]|$)'
+
+          set +e
+          git grep -nE -e "$api_names" -e "$variant_names" -e "$retired_terms" -- ':!*CHANGELOG.md' ':!.github/workflows/check-docs.yml'
+          status=$?
+          set -e
+          if [ "$status" -eq 0 ]; then
+            echo "::error::Found pre-3.0 account names. Use the Workspace account API." >&2
+            exit 1
+          elif [ "$status" -ne 1 ]; then
+            echo "::error::git grep for pre-3.0 account names failed with status $status." >&2
+            exit "$status"
+          fi
+          echo "No pre-3.0 account names found."
+
       - name: Provider-neutral AI configuration topology
         run: python3 .github/scripts/check_ai_config.py --scope core
 

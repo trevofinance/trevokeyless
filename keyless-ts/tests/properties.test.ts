@@ -18,20 +18,20 @@ import {
   decodeAccountId,
   decodeAddress,
   decodeAddressWithFormat,
-  decodeAppAgentAccountId,
-  decodeAppAgentAddress,
-  decodeNamedAccountId,
-  decodeNamedAddress,
-  decodeTransactionalAccountId,
-  decodeTransactionalAddress,
+  decodeWorkspacePrimaryAccountId,
+  decodeWorkspacePrimaryAddress,
+  decodeNamedSubaccountAccountId,
+  decodeNamedSubaccountAddress,
+  decodeNumberedSubaccountAccountId,
+  decodeNumberedSubaccountAddress,
   encodeAddress,
-  encodeAppAgentAddress,
-  encodeNamedAddress,
-  encodeTransactionalAddress,
+  encodeWorkspacePrimaryAddress,
+  encodeNamedSubaccountAddress,
+  encodeNumberedSubaccountAddress,
   isKeylessAddress,
   accountName as asAccountName,
-  appAgentId as asAppAgentId,
-  transactionalId as asTransactionalId,
+  workspaceId as asWorkspaceId,
+  numberedSubaccountId as asNumberedSubaccountId,
 } from "../src/keyless";
 
 const ss58Format = 5335;
@@ -130,121 +130,127 @@ describe("PRNG reference sequence", () => {
 });
 
 describe("Round-trip properties", () => {
-  // Mirrors prop_app_agent_roundtrip / prop_transactional_roundtrip /
-  // prop_named_roundtrip (Rust runs 1000 iterations over the same streams).
+  // Mirrors prop_primary_roundtrip / prop_numbered_subaccount_roundtrip /
+  // prop_named_subaccount_roundtrip (Rust runs 1000 iterations over the same streams).
 
-  it("round-trips random AppAgent ids", () => {
+  it("round-trips random Workspace IDs", () => {
     const rng = new Rng(0x5eed0001n);
     const ids = Array.from({ length: ITERATIONS }, () => rng.nextU32());
     ids.push(0, 1, U32_MAX);
-    ids.forEach((rawAppAgentId) => {
-      const appAgentId = asAppAgentId(rawAppAgentId);
-      const address = encodeAppAgentAddress({
-        appAgentId: appAgentId,
+    ids.forEach((rawWorkspaceId) => {
+      const workspaceId = asWorkspaceId(rawWorkspaceId);
+      const address = encodeWorkspacePrimaryAddress({
+        workspaceId: workspaceId,
         ss58Format: ss58Format,
       });
       const info = decodeAddress(address, ss58Format);
-      expect(info.accountType).toEqual(AccountType.AppAgent);
-      if (info.accountType !== AccountType.AppAgent) {
-        throw new Error("Expected an AppAgent account-info variant");
+      expect(info.accountType).toEqual(AccountType.Primary);
+      if (info.accountType !== AccountType.Primary) {
+        throw new Error("Expected a Workspace primary account-info variant");
       }
-      expect(info.appAgentId).toEqual(appAgentId);
-      expect(decodeAppAgentAddress(address, ss58Format)).toEqual(appAgentId);
-      expectTypeMismatch(
-        () => decodeTransactionalAddress(address, ss58Format),
-        AccountType.Transactional,
-        AccountType.AppAgent,
+      expect(info.workspaceId).toEqual(workspaceId);
+      expect(decodeWorkspacePrimaryAddress(address, ss58Format)).toEqual(
+        workspaceId,
       );
       expectTypeMismatch(
-        () => decodeNamedAddress(address, ss58Format),
-        AccountType.Named,
-        AccountType.AppAgent,
+        () => decodeNumberedSubaccountAddress(address, ss58Format),
+        AccountType.NumberedSubaccount,
+        AccountType.Primary,
+      );
+      expectTypeMismatch(
+        () => decodeNamedSubaccountAddress(address, ss58Format),
+        AccountType.NamedSubaccount,
+        AccountType.Primary,
       );
       expect(isKeylessAddress(address, ss58Format)).toBe(true);
       // The account-id decoder agrees with the address decoder (the Python property
       // suite pins the same agreement over this stream).
-      expect(decodeAppAgentAccountId(info.accountId)).toEqual(appAgentId);
+      expect(decodeWorkspacePrimaryAccountId(info.accountId)).toEqual(
+        workspaceId,
+      );
     });
   });
 
-  it("round-trips random Transactional id pairs", () => {
+  it("round-trips random NumberedSubaccount id pairs", () => {
     const rng = new Rng(0x5eed0002n);
     const ids = Array.from({ length: ITERATIONS }, (): [number, number] => [
       rng.nextU32(),
       rng.nextU32(),
     ]);
     ids.push([0, 0], [0, U32_MAX], [U32_MAX, 0], [U32_MAX, U32_MAX]);
-    ids.forEach(([rawAppAgentId, rawTaId]) => {
-      const appAgentId = asAppAgentId(rawAppAgentId);
-      const taId = asTransactionalId(rawTaId);
-      const address = encodeTransactionalAddress({
-        appAgentId,
-        taId,
+    ids.forEach(([rawWorkspaceId, rawNumberedSubaccountId]) => {
+      const workspaceId = asWorkspaceId(rawWorkspaceId);
+      const numberedSubaccountId = asNumberedSubaccountId(
+        rawNumberedSubaccountId,
+      );
+      const address = encodeNumberedSubaccountAddress({
+        workspaceId,
+        numberedSubaccountId,
         ss58Format,
       });
       const info = decodeAddress(address, ss58Format);
-      expect(info.accountType).toEqual(AccountType.Transactional);
-      if (info.accountType !== AccountType.Transactional) {
-        throw new Error("Expected a Transactional account-info variant");
+      expect(info.accountType).toEqual(AccountType.NumberedSubaccount);
+      if (info.accountType !== AccountType.NumberedSubaccount) {
+        throw new Error("Expected a numbered subaccount-info variant");
       }
-      expect(info.appAgentId).toEqual(appAgentId);
-      expect(info.taId).toEqual(taId);
-      expect(decodeTransactionalAddress(address, ss58Format)).toEqual({
-        appAgentId,
-        taId,
+      expect(info.workspaceId).toEqual(workspaceId);
+      expect(info.numberedSubaccountId).toEqual(numberedSubaccountId);
+      expect(decodeNumberedSubaccountAddress(address, ss58Format)).toEqual({
+        workspaceId,
+        numberedSubaccountId,
       });
       expectTypeMismatch(
-        () => decodeAppAgentAddress(address, ss58Format),
-        AccountType.AppAgent,
-        AccountType.Transactional,
+        () => decodeWorkspacePrimaryAddress(address, ss58Format),
+        AccountType.Primary,
+        AccountType.NumberedSubaccount,
       );
       expectTypeMismatch(
-        () => decodeNamedAddress(address, ss58Format),
-        AccountType.Named,
-        AccountType.Transactional,
+        () => decodeNamedSubaccountAddress(address, ss58Format),
+        AccountType.NamedSubaccount,
+        AccountType.NumberedSubaccount,
       );
       expect(isKeylessAddress(address, ss58Format)).toBe(true);
-      expect(decodeTransactionalAccountId(info.accountId)).toEqual({
-        appAgentId,
-        taId,
+      expect(decodeNumberedSubaccountAccountId(info.accountId)).toEqual({
+        workspaceId,
+        numberedSubaccountId,
       });
     });
   });
 
-  it("round-trips random Named addresses", () => {
+  it("round-trips random named subaccount addresses", () => {
     const rng = new Rng(0x5eed0003n);
     for (let i = 0; i < ITERATIONS; i += 1) {
-      const appAgentId = asAppAgentId(rng.nextU32());
+      const workspaceId = asWorkspaceId(rng.nextU32());
       const name = randomName(rng);
-      const address = encodeNamedAddress({
-        appAgentId,
+      const address = encodeNamedSubaccountAddress({
+        workspaceId,
         accountName: asAccountName(name),
         ss58Format,
       });
       const info = decodeAddress(address, ss58Format);
-      expect(info.accountType).toEqual(AccountType.Named);
-      if (info.accountType !== AccountType.Named) {
-        throw new Error("Expected a Named account-info variant");
+      expect(info.accountType).toEqual(AccountType.NamedSubaccount);
+      if (info.accountType !== AccountType.NamedSubaccount) {
+        throw new Error("Expected a named subaccount-info variant");
       }
-      expect(info.appAgentId).toEqual(appAgentId);
+      expect(info.workspaceId).toEqual(workspaceId);
       expect(info.accountName).toEqual(name);
-      expect(decodeNamedAddress(address, ss58Format)).toEqual({
-        appAgentId,
+      expect(decodeNamedSubaccountAddress(address, ss58Format)).toEqual({
+        workspaceId,
         accountName: name,
       });
       expectTypeMismatch(
-        () => decodeAppAgentAddress(address, ss58Format),
-        AccountType.AppAgent,
-        AccountType.Named,
+        () => decodeWorkspacePrimaryAddress(address, ss58Format),
+        AccountType.Primary,
+        AccountType.NamedSubaccount,
       );
       expectTypeMismatch(
-        () => decodeTransactionalAddress(address, ss58Format),
-        AccountType.Transactional,
-        AccountType.Named,
+        () => decodeNumberedSubaccountAddress(address, ss58Format),
+        AccountType.NumberedSubaccount,
+        AccountType.NamedSubaccount,
       );
       expect(isKeylessAddress(address, ss58Format)).toBe(true);
-      expect(decodeNamedAccountId(info.accountId)).toEqual({
-        appAgentId,
+      expect(decodeNamedSubaccountAccountId(info.accountId)).toEqual({
+        workspaceId,
         accountName: name,
       });
     }
@@ -281,17 +287,17 @@ describe("Classification properties", () => {
     // consumes the 0x5EED_0005 stream exactly like the Rust test.
     const rng = new Rng(0x5eed0005n);
     const addresses = [
-      encodeAppAgentAddress({
-        appAgentId: asAppAgentId(rng.nextU32()),
+      encodeWorkspacePrimaryAddress({
+        workspaceId: asWorkspaceId(rng.nextU32()),
         ss58Format: ss58Format,
       }),
-      encodeTransactionalAddress({
-        appAgentId: asAppAgentId(rng.nextU32()),
-        taId: asTransactionalId(rng.nextU32()),
+      encodeNumberedSubaccountAddress({
+        workspaceId: asWorkspaceId(rng.nextU32()),
+        numberedSubaccountId: asNumberedSubaccountId(rng.nextU32()),
         ss58Format,
       }),
-      encodeNamedAddress({
-        appAgentId: asAppAgentId(rng.nextU32()),
+      encodeNamedSubaccountAddress({
+        workspaceId: asWorkspaceId(rng.nextU32()),
         accountName: asAccountName(randomName(rng)),
         ss58Format,
       }),
@@ -326,8 +332,8 @@ describe("Classification properties", () => {
     for (let i = 0; i < ITERATIONS; i += 1) {
       const name = randomName(rng);
       expect(name).toHaveLength(10);
-      encodeNamedAddress({
-        appAgentId: asAppAgentId(1),
+      encodeNamedSubaccountAddress({
+        workspaceId: asWorkspaceId(1),
         accountName: asAccountName(name),
         ss58Format,
       });
@@ -335,8 +341,8 @@ describe("Classification properties", () => {
       const position = Number(rng.nextU64() % 10n);
       const bad = `${name.slice(0, position)}@${name.slice(position + 1)}`;
       expect(() =>
-        encodeNamedAddress({
-          appAgentId: asAppAgentId(1),
+        encodeNamedSubaccountAddress({
+          workspaceId: asWorkspaceId(1),
           // Deliberately out of charset: the cast simulates an untyped JavaScript caller,
           // so the encoder is what rejects the name.
           accountName: bad as AccountName,

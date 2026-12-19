@@ -10,29 +10,33 @@ import { blake2b } from "@noble/hashes/blake2.js";
 import { bytesToHex, concatBytes } from "@noble/hashes/utils.js";
 import { base58 } from "@scure/base";
 import { ss58Encode } from "../src/ss58";
-import type { AccountName, AppAgentId, TransactionalId } from "../src/keyless";
+import type {
+  AccountName,
+  WorkspaceId,
+  NumberedSubaccountId,
+} from "../src/keyless";
 import {
   accountName as asAccountName,
   AccountNameError,
   AccountType,
   AccountTypeMismatchError,
-  appAgentId as asAppAgentId,
+  workspaceId as asWorkspaceId,
   decodeAccountId,
   decodeAddress,
   decodeAddressWithFormat,
-  decodeAppAgentAccountId,
-  decodeAppAgentAddress,
-  decodeNamedAccountId,
-  decodeNamedAddress,
-  decodeTransactionalAccountId,
-  decodeTransactionalAddress,
+  decodeWorkspacePrimaryAccountId,
+  decodeWorkspacePrimaryAddress,
+  decodeNamedSubaccountAccountId,
+  decodeNamedSubaccountAddress,
+  decodeNumberedSubaccountAccountId,
+  decodeNumberedSubaccountAddress,
   encodeAddress,
-  encodeAppAgentAccountId,
-  encodeAppAgentAddress,
-  encodeNamedAccountId,
-  encodeNamedAddress,
-  encodeTransactionalAccountId,
-  encodeTransactionalAddress,
+  encodeWorkspacePrimaryAccountId,
+  encodeWorkspacePrimaryAddress,
+  encodeNamedSubaccountAccountId,
+  encodeNamedSubaccountAddress,
+  encodeNumberedSubaccountAccountId,
+  encodeNumberedSubaccountAddress,
   isKeylessAccountId,
   isKeylessAddress,
   NotAnAddressError,
@@ -40,7 +44,7 @@ import {
   Ss58Error,
   Ss58FormatMismatchError,
   SS58_MAX_ADDRESS_LENGTH,
-  transactionalId as asTransactionalId,
+  numberedSubaccountId as asNumberedSubaccountId,
 } from "../src/keyless";
 
 const ss58Format = 5335;
@@ -82,8 +86,8 @@ function keylessAccount(openPart: Uint8Array): Uint8Array {
   return concatBytes(openPart, checksum.slice(openPart.length));
 }
 
-// The AppAgent(123) account used by the shared golden vectors.
-const appAgent123 = keylessAccount(Uint8Array.of(123, 0, 0, 0, 1));
+// The Primary(123) account used by the shared golden vectors.
+const primary123 = keylessAccount(Uint8Array.of(123, 0, 0, 0, 1));
 
 /**
  * Asserts that `run` throws an `Ss58Error` of exactly the given kind (and, when given,
@@ -110,17 +114,19 @@ function expectSs58Error(
 }
 
 describe("Boundary values", () => {
-  it("round-trips AppAgent ids 0, 1 and u32::MAX", () => {
-    [0, 1, U32_MAX].forEach((appAgentId) => {
-      const address = encodeAppAgentAddress({
-        appAgentId: asAppAgentId(appAgentId),
+  it("round-trips Workspace IDs 0, 1 and u32::MAX", () => {
+    [0, 1, U32_MAX].forEach((workspaceId) => {
+      const address = encodeWorkspacePrimaryAddress({
+        workspaceId: asWorkspaceId(workspaceId),
         ss58Format: ss58Format,
       });
-      expect(decodeAppAgentAddress(address, ss58Format)).toEqual(appAgentId);
+      expect(decodeWorkspacePrimaryAddress(address, ss58Format)).toEqual(
+        workspaceId,
+      );
     });
   });
 
-  it("round-trips Transactional id boundaries", () => {
+  it("round-trips NumberedSubaccount id boundaries", () => {
     (
       [
         [0, 0],
@@ -128,30 +134,30 @@ describe("Boundary values", () => {
         [U32_MAX, 0],
         [U32_MAX, U32_MAX],
       ] as [number, number][]
-    ).forEach(([appAgentId, taId]) => {
-      const address = encodeTransactionalAddress({
-        appAgentId: asAppAgentId(appAgentId),
-        taId: asTransactionalId(taId),
+    ).forEach(([workspaceId, numberedSubaccountId]) => {
+      const address = encodeNumberedSubaccountAddress({
+        workspaceId: asWorkspaceId(workspaceId),
+        numberedSubaccountId: asNumberedSubaccountId(numberedSubaccountId),
         ss58Format,
       });
-      expect(decodeTransactionalAddress(address, ss58Format)).toEqual({
-        appAgentId,
-        taId,
+      expect(decodeNumberedSubaccountAddress(address, ss58Format)).toEqual({
+        workspaceId,
+        numberedSubaccountId,
       });
     });
   });
 
-  it("round-trips Named boundary names", () => {
+  it("round-trips NamedSubaccount boundary names", () => {
     ["0000000000", "##########", "----------", "ZZZZZZZZZZ"].forEach(
       (accountName) => {
-        [0, U32_MAX].forEach((appAgentId) => {
-          const address = encodeNamedAddress({
-            appAgentId: asAppAgentId(appAgentId),
+        [0, U32_MAX].forEach((workspaceId) => {
+          const address = encodeNamedSubaccountAddress({
+            workspaceId: asWorkspaceId(workspaceId),
             accountName: asAccountName(accountName),
             ss58Format,
           });
-          expect(decodeNamedAddress(address, ss58Format)).toEqual({
-            appAgentId,
+          expect(decodeNamedSubaccountAddress(address, ss58Format)).toEqual({
+            workspaceId,
             accountName,
           });
         });
@@ -162,21 +168,21 @@ describe("Boundary values", () => {
   it("rejects out-of-range ids at encoding time", () => {
     [-1, U32_MAX + 1, 1.5, NaN].forEach((badId) => {
       expect(() =>
-        encodeAppAgentAddress({
-          appAgentId: badId as AppAgentId,
+        encodeWorkspacePrimaryAddress({
+          workspaceId: badId as WorkspaceId,
           ss58Format: ss58Format,
         }),
       ).toThrow(RangeError);
       expect(() =>
-        encodeTransactionalAddress({
-          appAgentId: asAppAgentId(1),
-          taId: badId as TransactionalId,
+        encodeNumberedSubaccountAddress({
+          workspaceId: asWorkspaceId(1),
+          numberedSubaccountId: badId as NumberedSubaccountId,
           ss58Format,
         }),
       ).toThrow(RangeError);
       expect(() =>
-        encodeNamedAddress({
-          appAgentId: badId as AppAgentId,
+        encodeNamedSubaccountAddress({
+          workspaceId: badId as WorkspaceId,
           accountName: asAccountName("example123"),
           ss58Format,
         }),
@@ -192,24 +198,24 @@ describe("Boundary values", () => {
     // the types at compile time.)
     [-1, U32_MAX + 1, 1.5, NaN].forEach((badId) => {
       expect(() =>
-        encodeAppAgentAccountId({ appAgentId: badId as AppAgentId }),
+        encodeWorkspacePrimaryAccountId({ workspaceId: badId as WorkspaceId }),
       ).toThrow(RangeError);
       expect(() =>
-        encodeTransactionalAccountId({
-          appAgentId: asAppAgentId(1),
-          taId: badId as TransactionalId,
+        encodeNumberedSubaccountAccountId({
+          workspaceId: asWorkspaceId(1),
+          numberedSubaccountId: badId as NumberedSubaccountId,
         }),
       ).toThrow(RangeError);
       expect(() =>
-        encodeNamedAccountId({
-          appAgentId: badId as AppAgentId,
+        encodeNamedSubaccountAccountId({
+          workspaceId: badId as WorkspaceId,
           accountName: asAccountName("example123"),
         }),
       ).toThrow(RangeError);
     });
     expect(() =>
-      encodeNamedAccountId({
-        appAgentId: asAppAgentId(123),
+      encodeNamedSubaccountAccountId({
+        workspaceId: asWorkspaceId(123),
         // An untyped JavaScript caller can bypass the brand; the encoder must still reject
         // the name, so the cast is what the test is about.
         accountName: "bad name!!" as AccountName,
@@ -217,8 +223,8 @@ describe("Boundary values", () => {
     ).toThrow(new Error("Account name contains invalid characters"));
     ["short", "veeeerrrrryyyyloooongg"].forEach((badName) => {
       expect(() =>
-        encodeNamedAccountId({
-          appAgentId: asAppAgentId(123),
+        encodeNamedSubaccountAccountId({
+          workspaceId: asWorkspaceId(123),
           accountName: badName as AccountName,
         }),
       ).toThrow(new Error("Account name must be exactly 10 characters long"));
@@ -231,44 +237,50 @@ describe("Boundary values", () => {
     // was rejected. (The Python implementation reports the type the same way; the
     // Rust implementation enforces the types at compile time.)
     expect(() =>
-      encodeAppAgentAddress({ appAgentId: 1.5 as AppAgentId }),
+      encodeWorkspacePrimaryAddress({ workspaceId: 1.5 as WorkspaceId }),
     ).toThrow("got 1.5");
     expect(() =>
-      encodeAppAgentAddress({ appAgentId: 1.5 as AppAgentId }),
+      encodeWorkspacePrimaryAddress({ workspaceId: 1.5 as WorkspaceId }),
     ).toThrow(RangeError);
     expect(() =>
-      encodeAppAgentAddress({ appAgentId: NaN as AppAgentId }),
+      encodeWorkspacePrimaryAddress({ workspaceId: NaN as WorkspaceId }),
     ).toThrow("got NaN");
     expect(() =>
-      encodeAppAgentAddress({ appAgentId: NaN as AppAgentId }),
+      encodeWorkspacePrimaryAddress({ workspaceId: NaN as WorkspaceId }),
     ).toThrow(RangeError);
     expect(() =>
-      encodeAppAgentAddress({ appAgentId: "123" as unknown as AppAgentId }),
-    ).toThrow("appAgentId must be an integer in [0, 4294967295], got string");
-    expect(() =>
-      encodeAppAgentAddress({ appAgentId: "123" as unknown as AppAgentId }),
-    ).toThrow(RangeError);
-    expect(() =>
-      encodeTransactionalAddress({
-        appAgentId: asAppAgentId(1),
-        taId: null as unknown as TransactionalId,
+      encodeWorkspacePrimaryAddress({
+        workspaceId: "123" as unknown as WorkspaceId,
       }),
-    ).toThrow("taId must be an integer in [0, 4294967295], got null");
+    ).toThrow("workspaceId must be an integer in [0, 4294967295], got string");
     expect(() =>
-      encodeTransactionalAddress({
-        appAgentId: asAppAgentId(1),
-        taId: null as unknown as TransactionalId,
+      encodeWorkspacePrimaryAddress({
+        workspaceId: "123" as unknown as WorkspaceId,
       }),
     ).toThrow(RangeError);
     expect(() =>
-      encodeAppAgentAddress({
-        appAgentId: asAppAgentId(123),
+      encodeNumberedSubaccountAddress({
+        workspaceId: asWorkspaceId(1),
+        numberedSubaccountId: null as unknown as NumberedSubaccountId,
+      }),
+    ).toThrow(
+      "numberedSubaccountId must be an integer in [0, 4294967295], got null",
+    );
+    expect(() =>
+      encodeNumberedSubaccountAddress({
+        workspaceId: asWorkspaceId(1),
+        numberedSubaccountId: null as unknown as NumberedSubaccountId,
+      }),
+    ).toThrow(RangeError);
+    expect(() =>
+      encodeWorkspacePrimaryAddress({
+        workspaceId: asWorkspaceId(123),
         ss58Format: "5335" as unknown as number,
       }),
     ).toThrow("ss58Format must be an integer in [0, 16383], got string");
     expect(() =>
-      encodeAppAgentAddress({
-        appAgentId: asAppAgentId(123),
+      encodeWorkspacePrimaryAddress({
+        workspaceId: asWorkspaceId(123),
         ss58Format: "5335" as unknown as number,
       }),
     ).toThrow(RangeError);
@@ -279,19 +291,21 @@ describe("Boundary values", () => {
     // (123.0 *is* 123); it always signals a float-typed source, so it is rejected the
     // way the Python implementation rejects the float -0.0. Plain 0 stays accepted.
     expect(() =>
-      encodeAppAgentAddress({ appAgentId: -0 as AppAgentId }),
-    ).toThrow("appAgentId must be an integer in [0, 4294967295], got -0");
+      encodeWorkspacePrimaryAddress({ workspaceId: -0 as WorkspaceId }),
+    ).toThrow("workspaceId must be an integer in [0, 4294967295], got -0");
     expect(() =>
-      encodeAppAgentAddress({ appAgentId: -0 as AppAgentId }),
+      encodeWorkspacePrimaryAddress({ workspaceId: -0 as WorkspaceId }),
     ).toThrow(RangeError);
     expect(() =>
-      encodeTransactionalAddress({
-        appAgentId: asAppAgentId(1),
-        taId: -0 as TransactionalId,
+      encodeNumberedSubaccountAddress({
+        workspaceId: asWorkspaceId(1),
+        numberedSubaccountId: -0 as NumberedSubaccountId,
       }),
-    ).toThrow("taId must be an integer in [0, 4294967295], got -0");
-    expect(() => asAppAgentId(-0)).toThrow(RangeError);
-    expect(asAppAgentId(0)).toBe(0);
+    ).toThrow(
+      "numberedSubaccountId must be an integer in [0, 4294967295], got -0",
+    );
+    expect(() => asWorkspaceId(-0)).toThrow(RangeError);
+    expect(asWorkspaceId(0)).toBe(0);
   });
 
   it("rejects a fractional ss58Format at encoding time", () => {
@@ -299,33 +313,33 @@ describe("Boundary values", () => {
     // silently truncate fractional values to an integer format.
     [5335.5, NaN].forEach((badFormat) => {
       expect(() =>
-        encodeAppAgentAddress({
-          appAgentId: asAppAgentId(123),
+        encodeWorkspacePrimaryAddress({
+          workspaceId: asWorkspaceId(123),
           ss58Format: badFormat,
         }),
       ).toThrow(/ss58Format must be an integer/);
       expect(() =>
-        encodeAppAgentAddress({
-          appAgentId: asAppAgentId(123),
+        encodeWorkspacePrimaryAddress({
+          workspaceId: asWorkspaceId(123),
           ss58Format: badFormat,
         }),
       ).toThrow(RangeError);
     });
   });
 
-  it("validates appAgentId before the name in encodeNamedAddress", () => {
+  it("validates workspaceId before the name in encodeNamedSubaccountAddress", () => {
     // When both the id and the name are invalid, the id is reported first (argument
     // order), matching the Python implementation. "bad@name!!" is 10 characters but
     // carries out-of-charset bytes, so the order decides which error wins.
     expect(() =>
-      encodeNamedAddress({
-        appAgentId: -1 as AppAgentId,
+      encodeNamedSubaccountAddress({
+        workspaceId: -1 as WorkspaceId,
         accountName: "bad@name!!" as AccountName,
       }),
-    ).toThrow("appAgentId must be an integer in [0, 4294967295], got -1");
+    ).toThrow("workspaceId must be an integer in [0, 4294967295], got -1");
     expect(() =>
-      encodeNamedAddress({
-        appAgentId: -1 as AppAgentId,
+      encodeNamedSubaccountAddress({
+        workspaceId: -1 as WorkspaceId,
         accountName: "bad@name!!" as AccountName,
       }),
     ).toThrow(RangeError);
@@ -338,8 +352,8 @@ describe("ss58Format validation", () => {
   // implementation.
 
   it("rejects out-of-range and non-integer formats at decoding time", () => {
-    const address = encodeAppAgentAddress({
-      appAgentId: asAppAgentId(123),
+    const address = encodeWorkspacePrimaryAddress({
+      workspaceId: asWorkspaceId(123),
       ss58Format: ss58Format,
     });
     [-1, 16384, 1.5, NaN].forEach((badFormat) => {
@@ -353,8 +367,8 @@ describe("ss58Format validation", () => {
   it("rejects a negative-zero ss58Format on both the decode and encode paths", () => {
     // Same rule as the identifiers: -0 always signals a float-typed source. The message
     // spells it "-0" (String(-0) would render "0" and claim a valid format was rejected).
-    const address = encodeAppAgentAddress({
-      appAgentId: asAppAgentId(123),
+    const address = encodeWorkspacePrimaryAddress({
+      workspaceId: asWorkspaceId(123),
       ss58Format: ss58Format,
     });
     expect(() => decodeAddress(address, -0)).toThrow(
@@ -362,7 +376,10 @@ describe("ss58Format validation", () => {
     );
     expect(() => decodeAddress(address, -0)).toThrow(RangeError);
     expect(() =>
-      encodeAppAgentAddress({ appAgentId: asAppAgentId(123), ss58Format: -0 }),
+      encodeWorkspacePrimaryAddress({
+        workspaceId: asWorkspaceId(123),
+        ss58Format: -0,
+      }),
     ).toThrow("ss58Format must be an integer in [0, 16383], got -0");
     // Plain zero is a valid SS58 format (Polkadot relay) and stays accepted.
     expect(() => decodeAddress(address, 0)).toThrow(Ss58FormatMismatchError);
@@ -372,8 +389,8 @@ describe("ss58Format validation", () => {
     // Some Substrate decoders (e.g. @polkadot) interpret -1 as "accept any format";
     // here it must be rejected like any other out-of-range value, so an address of a
     // *different* format is never silently accepted.
-    const substrateGenericAddress = encodeAppAgentAddress({
-      appAgentId: asAppAgentId(123),
+    const substrateGenericAddress = encodeWorkspacePrimaryAddress({
+      workspaceId: asWorkspaceId(123),
       ss58Format: 42,
     });
     expect(() => decodeAddress(substrateGenericAddress, -1)).toThrow(
@@ -389,18 +406,18 @@ describe("ss58Format validation", () => {
     // did, and the ss58Format parameter now does too (it threw a plain Error before the
     // 1.0 release), so a single `catch (e) { if (e instanceof RangeError) ... }` covers
     // every parameter-range misuse.
-    const address = encodeAppAgentAddress({
-      appAgentId: asAppAgentId(123),
+    const address = encodeWorkspacePrimaryAddress({
+      workspaceId: asWorkspaceId(123),
       ss58Format: ss58Format,
     });
     expect(() => decodeAddress(address, 16384)).toThrow(RangeError);
     expect(() =>
-      encodeAppAgentAddress({
-        appAgentId: asAppAgentId(123),
+      encodeWorkspacePrimaryAddress({
+        workspaceId: asWorkspaceId(123),
         ss58Format: 16384,
       }),
     ).toThrow(RangeError);
-    expect(() => encodeAddress(u8aToHex(appAgent123), 16384)).toThrow(
+    expect(() => encodeAddress(u8aToHex(primary123), 16384)).toThrow(
       RangeError,
     );
   });
@@ -409,12 +426,12 @@ describe("ss58Format validation", () => {
     // SS58 addresses and raw account ids are separate input classes: a raw account id
     // carries no SS58 format, so accepting it here would silently bypass the
     // expected-format check. decodeAccountId (which takes no format) handles them.
-    expect(() => decodeAddress(u8aToHex(appAgent123), ss58Format)).toThrow(
+    expect(() => decodeAddress(u8aToHex(primary123), ss58Format)).toThrow(
       new Error(
         "Raw account id hex is not an SS58 address; use decodeAccountId",
       ),
     );
-    expect(() => isKeylessAddress(u8aToHex(appAgent123), ss58Format)).toThrow(
+    expect(() => isKeylessAddress(u8aToHex(primary123), ss58Format)).toThrow(
       /use decodeAccountId/,
     );
   });
@@ -422,14 +439,14 @@ describe("ss58Format validation", () => {
   it("rejects out-of-range formats at encoding time", () => {
     [-1, 16384].forEach((badFormat) => {
       expect(() =>
-        encodeAppAgentAddress({
-          appAgentId: asAppAgentId(123),
+        encodeWorkspacePrimaryAddress({
+          workspaceId: asWorkspaceId(123),
           ss58Format: badFormat,
         }),
       ).toThrow(/ss58Format must be an integer in \[0, 16383\]/);
       expect(() =>
-        encodeAppAgentAddress({
-          appAgentId: asAppAgentId(123),
+        encodeWorkspacePrimaryAddress({
+          workspaceId: asWorkspaceId(123),
           ss58Format: badFormat,
         }),
       ).toThrow(RangeError);
@@ -438,17 +455,17 @@ describe("ss58Format validation", () => {
 
   it("accepts the format boundaries 0 and 16383", () => {
     [0, 16383].forEach((goodFormat) => {
-      const address = encodeAppAgentAddress({
-        appAgentId: asAppAgentId(123),
+      const address = encodeWorkspacePrimaryAddress({
+        workspaceId: asWorkspaceId(123),
         ss58Format: goodFormat,
       });
-      expect(decodeAppAgentAddress(address, goodFormat)).toEqual(123);
+      expect(decodeWorkspacePrimaryAddress(address, goodFormat)).toEqual(123);
     });
   });
 
   it("accepts reserved formats as expected-format decoder inputs", () => {
-    const address = encodeAppAgentAddress({
-      appAgentId: asAppAgentId(123),
+    const address = encodeWorkspacePrimaryAddress({
+      workspaceId: asWorkspaceId(123),
       ss58Format: ss58Format,
     });
     [46, 47].forEach((reserved) => {
@@ -477,44 +494,50 @@ describe("Keyless encoder validation order", () => {
     // the both-invalid cases keeps a well-meaning reordering in one language from
     // silently diverging from the other with every suite green.
     expect(() =>
-      encodeAppAgentAddress({ appAgentId: -1 as never, ss58Format: 99999 }),
-    ).toThrow(/^appAgentId must be an integer/);
+      encodeWorkspacePrimaryAddress({
+        workspaceId: -1 as never,
+        ss58Format: 99999,
+      }),
+    ).toThrow(/^workspaceId must be an integer/);
     expect(() =>
-      encodeAppAgentAddress({ appAgentId: -1 as never, ss58Format: 99999 }),
+      encodeWorkspacePrimaryAddress({
+        workspaceId: -1 as never,
+        ss58Format: 99999,
+      }),
     ).toThrow(RangeError);
     expect(() =>
-      encodeTransactionalAddress({
-        appAgentId: -1 as never,
-        taId: -1 as never,
+      encodeNumberedSubaccountAddress({
+        workspaceId: -1 as never,
+        numberedSubaccountId: -1 as never,
         ss58Format: 99999,
       }),
-    ).toThrow(/^appAgentId must be an integer/);
+    ).toThrow(/^workspaceId must be an integer/);
     expect(() =>
-      encodeTransactionalAddress({
-        appAgentId: asAppAgentId(1),
-        taId: -1 as never,
+      encodeNumberedSubaccountAddress({
+        workspaceId: asWorkspaceId(1),
+        numberedSubaccountId: -1 as never,
         ss58Format: 99999,
       }),
-    ).toThrow(/^taId must be an integer/);
+    ).toThrow(/^numberedSubaccountId must be an integer/);
     expect(() =>
-      encodeNamedAddress({
-        appAgentId: asAppAgentId(1),
+      encodeNamedSubaccountAddress({
+        workspaceId: asWorkspaceId(1),
         accountName: "bad" as AccountName,
         ss58Format: 99999,
       }),
     ).toThrow(AccountNameError);
-    // appAgentId before the name: declaration order within the open part too.
+    // workspaceId before the name: declaration order within the open part too.
     expect(() =>
-      encodeNamedAddress({
-        appAgentId: -1 as never,
+      encodeNamedSubaccountAddress({
+        workspaceId: -1 as never,
         accountName: "bad" as AccountName,
         ss58Format: 99999,
       }),
-    ).toThrow(/^appAgentId must be an integer/);
+    ).toThrow(/^workspaceId must be an integer/);
     // With only the format wrong, the format error still surfaces.
     expect(() =>
-      encodeAppAgentAddress({
-        appAgentId: asAppAgentId(123),
+      encodeWorkspacePrimaryAddress({
+        workspaceId: asWorkspaceId(123),
         ss58Format: 99999,
       }),
     ).toThrow(/^ss58Format must be an integer/);
@@ -549,7 +572,7 @@ describe("Account id length", () => {
     // A 33-byte payload (ECDSA-style public key) is legal generic SS58 but never a
     // 32-byte account id.
     const address = rawSs58(
-      concatBytes(formatPrefix(ss58Format), appAgent123, Uint8Array.of(0)),
+      concatBytes(formatPrefix(ss58Format), primary123, Uint8Array.of(0)),
     );
     expectSs58Error(
       () => decodeAddress(address, ss58Format),
@@ -561,7 +584,7 @@ describe("Account id length", () => {
   it("rejects a 31-byte payload", () => {
     // Not a legal SS58 length at all; built manually since ss58Encode refuses it.
     const address = rawSs58(
-      concatBytes(formatPrefix(ss58Format), appAgent123.slice(0, 31)),
+      concatBytes(formatPrefix(ss58Format), primary123.slice(0, 31)),
     );
     expectSs58Error(
       () => decodeAddress(address, ss58Format),
@@ -591,8 +614,8 @@ describe("Account id length", () => {
 
 describe("Malformed SS58 input", () => {
   it("rejects a tampered SS58 checksum", () => {
-    const address = encodeAppAgentAddress({
-      appAgentId: asAppAgentId(123),
+    const address = encodeWorkspacePrimaryAddress({
+      workspaceId: asWorkspaceId(123),
       ss58Format: ss58Format,
     });
     const payload = base58.decode(address);
@@ -606,19 +629,19 @@ describe("Malformed SS58 input", () => {
   });
 
   it("decodes a tampered keyless checksum as Regular", () => {
-    // Corrupt a byte in the keyless checksum region (open part of an AppAgent account
+    // Corrupt a byte in the keyless checksum region (open part of a Workspace primary account
     // is bytes [0..5]) and rewrap in a valid SS58 envelope: the SS58 layer accepts it,
     // the keyless layer must demote it to Regular.
-    const account = Uint8Array.from(appAgent123);
+    const account = Uint8Array.from(primary123);
     account[10] = (account[10] as number) ^ 0xff;
     const address = ss58Encode(account, ss58Format);
     const info = decodeAddress(address, ss58Format);
     expect(info.accountType).toEqual(AccountType.Regular);
-    expect("appAgentId" in info).toBe(false);
+    expect("workspaceId" in info).toBe(false);
   });
 
   it("rejects the reserved format 46, crafted with a valid checksum", () => {
-    const address = rawSs58(concatBytes(formatPrefix(46), appAgent123));
+    const address = rawSs58(concatBytes(formatPrefix(46), primary123));
     expectSs58Error(
       () => decodeAddress(address, 46),
       "InvalidFormat",
@@ -634,7 +657,7 @@ describe("Malformed SS58 input", () => {
         ((reserved & 0b0000_0000_1111_1100) >> 2) | 0b0100_0000,
         (reserved >> 8) | ((reserved & 0b0000_0000_0000_0011) << 6),
       );
-      const address = rawSs58(concatBytes(prefix, appAgent123));
+      const address = rawSs58(concatBytes(prefix, primary123));
       expect(() => decodeAddress(address, reserved)).toThrow(
         new Error("SS58 format is invalid or reserved"),
       );
@@ -648,7 +671,7 @@ describe("Malformed SS58 input", () => {
     // shorter address string; like Rust and Python, only the full two-byte checksum
     // structure decodes.
     const address = rawSs58(
-      concatBytes(formatPrefix(ss58Format), appAgent123),
+      concatBytes(formatPrefix(ss58Format), primary123),
       1,
     );
     expect(() => decodeAddress(address, ss58Format)).toThrow(
@@ -659,7 +682,7 @@ describe("Malformed SS58 input", () => {
 
   it("rejects a prefix byte in the reserved range 128..=255", () => {
     // Per the SS58 spec the first byte must be 0..=63 or 64..=127.
-    const address = rawSs58(concatBytes(Uint8Array.of(0x80), appAgent123));
+    const address = rawSs58(concatBytes(Uint8Array.of(0x80), primary123));
     expectSs58Error(
       () => decodeAddress(address, 128),
       "InvalidFormat",
@@ -675,13 +698,13 @@ describe("Malformed SS58 input", () => {
       ((smallFormat & 0b0000_0000_1111_1100) >> 2) | 0b0100_0000,
       (smallFormat >> 8) | ((smallFormat & 0b0000_0000_0000_0011) << 6),
     );
-    const address = rawSs58(concatBytes(nonCanonicalPrefix, appAgent123));
+    const address = rawSs58(concatBytes(nonCanonicalPrefix, primary123));
     const info = decodeAddress(address, smallFormat);
-    expect(info.accountType).toEqual(AccountType.AppAgent);
-    if (info.accountType !== AccountType.AppAgent) {
-      throw new Error("Expected an AppAgent account-info variant");
+    expect(info.accountType).toEqual(AccountType.Primary);
+    if (info.accountType !== AccountType.Primary) {
+      throw new Error("Expected a Workspace primary account-info variant");
     }
-    expect(info.appAgentId).toEqual(123);
+    expect(info.workspaceId).toEqual(123);
   });
 
   it("rejects garbage input with its taxonomy kind", () => {
@@ -706,8 +729,8 @@ describe("Malformed SS58 input", () => {
     // An address with surrounding whitespace is not the canonical spelling of the
     // account; whitespace is outside the base58 alphabet (pinned cross-language by the
     // ss58_invalid conformance vectors).
-    const address = encodeAppAgentAddress({
-      appAgentId: asAppAgentId(123),
+    const address = encodeWorkspacePrimaryAddress({
+      workspaceId: asWorkspaceId(123),
       ss58Format,
     });
     [`${address} `, ` ${address}`, `${address}\n`, `${address}\t`].forEach(
@@ -881,18 +904,24 @@ describe("String parameter types", () => {
   const nonStrings: readonly unknown[] = [123, true, null, undefined, [], {}];
 
   it("rejects non-primitive address strings deliberately", () => {
-    const address = encodeAppAgentAddress({ appAgentId: asAppAgentId(123) });
+    const address = encodeWorkspacePrimaryAddress({
+      workspaceId: asWorkspaceId(123),
+    });
     [...nonStrings, new String(address)].forEach((value) => {
       expect(() => decodeAddress(value as never)).toThrow(TypeError);
       expect(() => decodeAddress(value as never)).toThrow(
         /address must be a string/,
       );
       expect(() => decodeAddressWithFormat(value as never)).toThrow(TypeError);
-      expect(() => decodeAppAgentAddress(value as never)).toThrow(TypeError);
-      expect(() => decodeTransactionalAddress(value as never)).toThrow(
+      expect(() => decodeWorkspacePrimaryAddress(value as never)).toThrow(
         TypeError,
       );
-      expect(() => decodeNamedAddress(value as never)).toThrow(TypeError);
+      expect(() => decodeNumberedSubaccountAddress(value as never)).toThrow(
+        TypeError,
+      );
+      expect(() => decodeNamedSubaccountAddress(value as never)).toThrow(
+        TypeError,
+      );
       expect(() => isKeylessAddress(value as never)).toThrow(TypeError);
     });
   });
@@ -902,7 +931,7 @@ describe("String parameter types", () => {
   });
 
   it("rejects non-primitive account-id strings without RegExp coercion", () => {
-    const accountId = u8aToHex(appAgent123);
+    const accountId = u8aToHex(primary123);
     [...nonStrings, new String(accountId)].forEach((value) => {
       expect(() => decodeAccountId(value as never)).toThrow(TypeError);
       expect(() => decodeAccountId(value as never)).toThrow(
@@ -916,14 +945,14 @@ describe("String parameter types", () => {
   it("rejects non-primitive account names without RegExp coercion", () => {
     [...nonStrings, new String("example123")].forEach((value) => {
       expect(() =>
-        encodeNamedAddress({
-          appAgentId: asAppAgentId(123),
+        encodeNamedSubaccountAddress({
+          workspaceId: asWorkspaceId(123),
           accountName: value as never,
         }),
       ).toThrow(TypeError);
       expect(() =>
-        encodeNamedAccountId({
-          appAgentId: asAppAgentId(123),
+        encodeNamedSubaccountAccountId({
+          workspaceId: asWorkspaceId(123),
           accountName: value as never,
         }),
       ).toThrow(/accountName must be a string/);
@@ -936,27 +965,27 @@ describe("Hex account id contract", () => {
   // else is rejected. decodeAddress accepts SS58 addresses only.
 
   it("classifies a valid hex account id", () => {
-    const info = decodeAccountId(u8aToHex(appAgent123));
-    expect(info.accountType).toEqual(AccountType.AppAgent);
-    if (info.accountType !== AccountType.AppAgent) {
-      throw new Error("Expected an AppAgent account-info variant");
+    const info = decodeAccountId(u8aToHex(primary123));
+    expect(info.accountType).toEqual(AccountType.Primary);
+    if (info.accountType !== AccountType.Primary) {
+      throw new Error("Expected a Workspace primary account-info variant");
     }
-    expect(info.appAgentId).toEqual(123);
-    expect(info.accountId).toEqual(u8aToHex(appAgent123));
+    expect(info.workspaceId).toEqual(123);
+    expect(info.accountId).toEqual(u8aToHex(primary123));
     // Raw account bytes carry no address; encodeAddress renders one explicitly.
     expect(info.address).toBeNull();
   });
 
   it("normalizes uppercase hex", () => {
-    const upper = `0x${u8aToHex(appAgent123).slice(2).toUpperCase()}`;
+    const upper = `0x${u8aToHex(primary123).slice(2).toUpperCase()}`;
     const info = decodeAccountId(upper);
-    expect(info.accountType).toEqual(AccountType.AppAgent);
-    expect(info.accountId).toEqual(u8aToHex(appAgent123));
+    expect(info.accountType).toEqual(AccountType.Primary);
+    expect(info.accountId).toEqual(u8aToHex(primary123));
     expect(info.address).toBeNull();
   });
 
   it("rejects hex of the wrong length", () => {
-    ["0x", "0xdeadbeef", `${u8aToHex(appAgent123)}00`, "0xabc"].forEach(
+    ["0x", "0xdeadbeef", `${u8aToHex(primary123)}00`, "0xabc"].forEach(
       (badHex) => {
         expect(() => decodeAccountId(badHex)).toThrow(/Invalid hex account id/);
       },
@@ -967,8 +996,8 @@ describe("Hex account id contract", () => {
     // Wrong charset, an uppercase "0X" prefix, and a missing prefix are all rejected.
     [
       `0xzz${"00".repeat(31)}`,
-      `0X${u8aToHex(appAgent123).slice(2)}`,
-      u8aToHex(appAgent123).slice(2),
+      `0X${u8aToHex(primary123).slice(2)}`,
+      u8aToHex(primary123).slice(2),
     ].forEach((badHex) => {
       expect(() => decodeAccountId(badHex)).toThrow(/Invalid hex account id/);
     });
@@ -977,7 +1006,7 @@ describe("Hex account id contract", () => {
   it("rejects hex with whitespace at any position", () => {
     // The contract is exactly 64 hex characters; whitespace anywhere must be rejected
     // (mirrors the Python test_rejects_hex_with_whitespace).
-    const clean = u8aToHex(appAgent123).slice(2);
+    const clean = u8aToHex(primary123).slice(2);
     [
       `0x${clean.slice(0, 8)} ${clean.slice(8)}`, // space inside
       `0x${clean} `, // trailing space
@@ -995,11 +1024,11 @@ describe("encodeAddress", () => {
   // canonical SS58 address, mirroring AccountId32::to_ss58check_with_version.
 
   it("round-trips with decodeAddress", () => {
-    const hexAccount = u8aToHex(appAgent123);
+    const hexAccount = u8aToHex(primary123);
     const address = encodeAddress(hexAccount, ss58Format);
     expect(address).toEqual(
-      encodeAppAgentAddress({
-        appAgentId: asAppAgentId(123),
+      encodeWorkspacePrimaryAddress({
+        workspaceId: asWorkspaceId(123),
         ss58Format: ss58Format,
       }),
     );
@@ -1007,13 +1036,13 @@ describe("encodeAddress", () => {
   });
 
   it("defaults to the Trevo format", () => {
-    expect(encodeAddress(u8aToHex(appAgent123))).toEqual(
-      encodeAppAgentAddress({ appAgentId: asAppAgentId(123) }),
+    expect(encodeAddress(u8aToHex(primary123))).toEqual(
+      encodeWorkspacePrimaryAddress({ workspaceId: asWorkspaceId(123) }),
     );
   });
 
   it("rejects invalid hex", () => {
-    const clean = u8aToHex(appAgent123).slice(2);
+    const clean = u8aToHex(primary123).slice(2);
     [
       "",
       "0x",
@@ -1028,7 +1057,7 @@ describe("encodeAddress", () => {
   });
 
   it("rejects invalid and reserved formats", () => {
-    const hexAccount = u8aToHex(appAgent123);
+    const hexAccount = u8aToHex(primary123);
     [-1, 16384, 5335.5, NaN].forEach((badFormat) => {
       expect(() => encodeAddress(hexAccount, badFormat)).toThrow(
         /ss58Format must be an integer/,
@@ -1074,17 +1103,17 @@ describe("isKeylessAddress", () => {
 
   it("returns true for keyless addresses", () => {
     [
-      encodeAppAgentAddress({
-        appAgentId: asAppAgentId(1),
+      encodeWorkspacePrimaryAddress({
+        workspaceId: asWorkspaceId(1),
         ss58Format: ss58Format,
       }),
-      encodeTransactionalAddress({
-        appAgentId: asAppAgentId(1),
-        taId: asTransactionalId(2),
+      encodeNumberedSubaccountAddress({
+        workspaceId: asWorkspaceId(1),
+        numberedSubaccountId: asNumberedSubaccountId(2),
         ss58Format,
       }),
-      encodeNamedAddress({
-        appAgentId: asAppAgentId(1),
+      encodeNamedSubaccountAddress({
+        workspaceId: asWorkspaceId(1),
         accountName: asAccountName("test123456"),
         ss58Format,
       }),
@@ -1108,16 +1137,18 @@ describe("Decoded value semantics", () => {
   it("freezes every per-variant account-info value and exposes only valid fields", () => {
     const variants = [
       decodeAccountId(`0x${"00".repeat(32)}`),
-      decodeAccountId(encodeAppAgentAccountId({ appAgentId: asAppAgentId(1) })),
       decodeAccountId(
-        encodeTransactionalAccountId({
-          appAgentId: asAppAgentId(1),
-          taId: asTransactionalId(2),
+        encodeWorkspacePrimaryAccountId({ workspaceId: asWorkspaceId(1) }),
+      ),
+      decodeAccountId(
+        encodeNumberedSubaccountAccountId({
+          workspaceId: asWorkspaceId(1),
+          numberedSubaccountId: asNumberedSubaccountId(2),
         }),
       ),
       decodeAccountId(
-        encodeNamedAccountId({
-          appAgentId: asAppAgentId(1),
+        encodeNamedSubaccountAccountId({
+          workspaceId: asWorkspaceId(1),
           accountName: asAccountName("test123456"),
         }),
       ),
@@ -1125,38 +1156,46 @@ describe("Decoded value semantics", () => {
 
     expect(variants.map((info) => Object.keys(info).sort())).toEqual([
       ["accountId", "accountType", "address"],
-      ["accountId", "accountType", "address", "appAgentId"],
-      ["accountId", "accountType", "address", "appAgentId", "taId"],
-      ["accountId", "accountName", "accountType", "address", "appAgentId"],
+      ["accountId", "accountType", "address", "workspaceId"],
+      [
+        "accountId",
+        "accountType",
+        "address",
+        "numberedSubaccountId",
+        "workspaceId",
+      ],
+      ["accountId", "accountName", "accountType", "address", "workspaceId"],
     ]);
     variants.forEach((info) => expect(Object.isFrozen(info)).toBe(true));
   });
 
   it("freezes compound decode results", () => {
-    const appAddress = encodeAppAgentAddress({
-      appAgentId: asAppAgentId(1),
+    const primaryAddress = encodeWorkspacePrimaryAddress({
+      workspaceId: asWorkspaceId(1),
       ss58Format: ss58Format,
     });
-    const transactionalAddress = encodeTransactionalAddress({
-      appAgentId: asAppAgentId(1),
-      taId: asTransactionalId(2),
+    const numberedSubaccountAddress = encodeNumberedSubaccountAddress({
+      workspaceId: asWorkspaceId(1),
+      numberedSubaccountId: asNumberedSubaccountId(2),
       ss58Format,
     });
-    const namedAddress = encodeNamedAddress({
-      appAgentId: asAppAgentId(1),
+    const namedSubaccountAddress = encodeNamedSubaccountAddress({
+      workspaceId: asWorkspaceId(1),
       accountName: asAccountName("test123456"),
       ss58Format,
     });
 
-    expect(Object.isFrozen(decodeAddressWithFormat(appAddress))).toBe(true);
+    expect(Object.isFrozen(decodeAddressWithFormat(primaryAddress))).toBe(true);
     expect(
       Object.isFrozen(
-        decodeTransactionalAddress(transactionalAddress, ss58Format),
+        decodeNumberedSubaccountAddress(numberedSubaccountAddress, ss58Format),
       ),
     ).toBe(true);
-    expect(Object.isFrozen(decodeNamedAddress(namedAddress, ss58Format))).toBe(
-      true,
-    );
+    expect(
+      Object.isFrozen(
+        decodeNamedSubaccountAddress(namedSubaccountAddress, ss58Format),
+      ),
+    ).toBe(true);
   });
 });
 
@@ -1167,8 +1206,8 @@ describe("Ss58Error", () => {
   // pair).
 
   it("carries the expected and found formats on a format mismatch", () => {
-    const substrateGeneric = encodeAppAgentAddress({
-      appAgentId: asAppAgentId(123),
+    const substrateGeneric = encodeWorkspacePrimaryAddress({
+      workspaceId: asWorkspaceId(123),
       ss58Format: 42,
     });
 
@@ -1191,7 +1230,7 @@ describe("Ss58Error", () => {
     const cases: [string, string][] = [
       ["0OIl", "InvalidBase58"],
       ["1".repeat(SS58_MAX_ADDRESS_LENGTH + 1), "InvalidLength"],
-      [rawSs58(concatBytes(formatPrefix(46), appAgent123)), "InvalidFormat"],
+      [rawSs58(concatBytes(formatPrefix(46), primary123)), "InvalidFormat"],
     ];
     cases.forEach(([input, expectedKind]) => {
       let thrown: unknown;
@@ -1211,7 +1250,10 @@ describe("Ss58Error", () => {
     // error, never claim to be "a valid address of another network". Mirrors the Python
     // test_checksum_failure_wins_over_format_mismatch.
     const payload = base58.decode(
-      encodeAppAgentAddress({ appAgentId: asAppAgentId(123), ss58Format: 42 }),
+      encodeWorkspacePrimaryAddress({
+        workspaceId: asWorkspaceId(123),
+        ss58Format: 42,
+      }),
     );
     const last = payload.length - 1;
     payload[last] = (payload[last] as number) ^ 0xff;
@@ -1229,7 +1271,7 @@ describe("Ss58Error", () => {
     // Same ordering for structurally invalid payloads of a non-expected format. Mirrors
     // the Python test_length_failure_wins_over_format_mismatch.
     const address = rawSs58(
-      concatBytes(formatPrefix(42), appAgent123.slice(0, 31)),
+      concatBytes(formatPrefix(42), primary123.slice(0, 31)),
     );
     let thrown: unknown;
     try {
@@ -1244,130 +1286,144 @@ describe("Ss58Error", () => {
 
 describe("AccountTypeMismatchError", () => {
   it("carries the expected and found address types", () => {
-    const namedAddress = encodeNamedAddress({
-      appAgentId: asAppAgentId(1),
+    const namedSubaccountAddress = encodeNamedSubaccountAddress({
+      workspaceId: asWorkspaceId(1),
       accountName: asAccountName("test123456"),
       ss58Format,
     });
 
     let thrown: unknown;
     try {
-      decodeAppAgentAddress(namedAddress, ss58Format);
+      decodeWorkspacePrimaryAddress(namedSubaccountAddress, ss58Format);
     } catch (error) {
       thrown = error;
     }
 
     expect(thrown).toBeInstanceOf(AccountTypeMismatchError);
     const mismatch = thrown as AccountTypeMismatchError;
-    expect(mismatch.expected).toEqual(AccountType.AppAgent);
-    expect(mismatch.found).toEqual(AccountType.Named);
+    expect(mismatch.expected).toEqual(AccountType.Primary);
+    expect(mismatch.found).toEqual(AccountType.NamedSubaccount);
     // The message is identical across the Python and TypeScript implementations.
     expect(mismatch.message).toEqual(
-      "Provided address is not an AppAgent address but is a Named address",
+      "Provided address is not a Primary address but is a NamedSubaccount address",
     );
   });
 
-  it("uses the article 'an' when the found type is AppAgent", () => {
+  it("uses the article 'an' when the found type is Primary", () => {
     // The article must agree with both type names, not only the expected one.
-    const appAgentAddress = encodeAppAgentAddress({
-      appAgentId: asAppAgentId(1),
+    const workspacePrimaryAddress = encodeWorkspacePrimaryAddress({
+      workspaceId: asWorkspaceId(1),
       ss58Format: ss58Format,
     });
 
     let thrown: unknown;
     try {
-      decodeTransactionalAddress(appAgentAddress, ss58Format);
+      decodeNumberedSubaccountAddress(workspacePrimaryAddress, ss58Format);
     } catch (error) {
       thrown = error;
     }
 
     expect(thrown).toBeInstanceOf(AccountTypeMismatchError);
     const mismatch = thrown as AccountTypeMismatchError;
-    expect(mismatch.expected).toEqual(AccountType.Transactional);
-    expect(mismatch.found).toEqual(AccountType.AppAgent);
+    expect(mismatch.expected).toEqual(AccountType.NumberedSubaccount);
+    expect(mismatch.found).toEqual(AccountType.Primary);
     expect(mismatch.message).toEqual(
-      "Provided address is not a Transactional address but is an AppAgent address",
+      "Provided address is not a NumberedSubaccount address but is a Primary address",
     );
   });
 });
 
 describe("Typed account-id decoders", () => {
   // The account-id counterparts of the typed address decoders (the Rust
-  // decode_app_agent_account / decode_transactional_account / decode_named_account):
+  // decode_workspace_primary_account / decode_numbered_subaccount / decode_named_subaccount):
   // they classify the raw "0x" + 64 hex form, which carries no SS58 format.
 
-  const appAgentAccountId = encodeAppAgentAccountId({
-    appAgentId: asAppAgentId(123),
+  const workspacePrimaryAccountId = encodeWorkspacePrimaryAccountId({
+    workspaceId: asWorkspaceId(123),
   });
-  const transactionalAccountId = encodeTransactionalAccountId({
-    appAgentId: asAppAgentId(123),
-    taId: asTransactionalId(456),
+  const numberedSubaccountAccountId = encodeNumberedSubaccountAccountId({
+    workspaceId: asWorkspaceId(123),
+    numberedSubaccountId: asNumberedSubaccountId(456),
   });
-  const namedAccountId = encodeNamedAccountId({
-    appAgentId: asAppAgentId(123),
+  const namedSubaccountAccountId = encodeNamedSubaccountAccountId({
+    workspaceId: asWorkspaceId(123),
     accountName: asAccountName("hot-wallet"),
   });
 
   it("decodes each keyless account id to its identifiers", () => {
-    expect(decodeAppAgentAccountId(appAgentAccountId)).toEqual(123);
-    expect(decodeTransactionalAccountId(transactionalAccountId)).toEqual({
-      appAgentId: 123,
-      taId: 456,
+    expect(decodeWorkspacePrimaryAccountId(workspacePrimaryAccountId)).toEqual(
+      123,
+    );
+    expect(
+      decodeNumberedSubaccountAccountId(numberedSubaccountAccountId),
+    ).toEqual({
+      workspaceId: 123,
+      numberedSubaccountId: 456,
     });
-    expect(decodeNamedAccountId(namedAccountId)).toEqual({
-      appAgentId: 123,
+    expect(decodeNamedSubaccountAccountId(namedSubaccountAccountId)).toEqual({
+      workspaceId: 123,
       accountName: asAccountName("hot-wallet"),
     });
   });
 
   it("freezes the compound results", () => {
     expect(
-      Object.isFrozen(decodeTransactionalAccountId(transactionalAccountId)),
+      Object.isFrozen(
+        decodeNumberedSubaccountAccountId(numberedSubaccountAccountId),
+      ),
     ).toBe(true);
-    expect(Object.isFrozen(decodeNamedAccountId(namedAccountId))).toBe(true);
+    expect(
+      Object.isFrozen(decodeNamedSubaccountAccountId(namedSubaccountAccountId)),
+    ).toBe(true);
   });
 
   it("throws AccountTypeMismatchError with the (expected, found) pair", () => {
     let thrown: unknown;
     try {
-      decodeAppAgentAccountId(namedAccountId);
+      decodeWorkspacePrimaryAccountId(namedSubaccountAccountId);
     } catch (error) {
       thrown = error;
     }
     expect(thrown).toBeInstanceOf(AccountTypeMismatchError);
     expect(thrown).toMatchObject({
-      expected: AccountType.AppAgent,
-      found: AccountType.Named,
+      expected: AccountType.Primary,
+      found: AccountType.NamedSubaccount,
     });
 
     let regularThrown: unknown;
     try {
-      decodeNamedAccountId(`0x${"00".repeat(32)}`);
+      decodeNamedSubaccountAccountId(`0x${"00".repeat(32)}`);
     } catch (error) {
       regularThrown = error;
     }
     expect(regularThrown).toBeInstanceOf(AccountTypeMismatchError);
     expect(regularThrown).toMatchObject({
-      expected: AccountType.Named,
+      expected: AccountType.NamedSubaccount,
       found: AccountType.Regular,
     });
   });
 
   it("rejects malformed account ids with ParseAccountIdError", () => {
-    ["0xdeadbeef", "", u8aToHex(appAgent123).slice(2)].forEach((badHex) => {
-      expect(() => decodeAppAgentAccountId(badHex)).toThrow(
+    ["0xdeadbeef", "", u8aToHex(primary123).slice(2)].forEach((badHex) => {
+      expect(() => decodeWorkspacePrimaryAccountId(badHex)).toThrow(
         ParseAccountIdError,
       );
-      expect(() => decodeTransactionalAccountId(badHex)).toThrow(
+      expect(() => decodeNumberedSubaccountAccountId(badHex)).toThrow(
         ParseAccountIdError,
       );
-      expect(() => decodeNamedAccountId(badHex)).toThrow(ParseAccountIdError);
+      expect(() => decodeNamedSubaccountAccountId(badHex)).toThrow(
+        ParseAccountIdError,
+      );
     });
   });
 
   it("rejects an SS58 address (it is not a raw account id)", () => {
-    const address = encodeAppAgentAddress({ appAgentId: asAppAgentId(123) });
-    expect(() => decodeAppAgentAccountId(address)).toThrow(ParseAccountIdError);
+    const address = encodeWorkspacePrimaryAddress({
+      workspaceId: asWorkspaceId(123),
+    });
+    expect(() => decodeWorkspacePrimaryAccountId(address)).toThrow(
+      ParseAccountIdError,
+    );
   });
 });
 
@@ -1395,26 +1451,28 @@ describe("Error classes", () => {
   });
 
   it("throws NotAnAddressError from the SS58 address entry points", () => {
-    const rawAccountId = u8aToHex(appAgent123);
+    const rawAccountId = u8aToHex(primary123);
     expect(() => decodeAddress(rawAccountId)).toThrow(NotAnAddressError);
     expect(() => decodeAddressWithFormat(rawAccountId)).toThrow(
       NotAnAddressError,
     );
     expect(() => isKeylessAddress(rawAccountId)).toThrow(NotAnAddressError);
-    expect(() => decodeAppAgentAddress(rawAccountId)).toThrow(
+    expect(() => decodeWorkspacePrimaryAddress(rawAccountId)).toThrow(
       NotAnAddressError,
     );
-    expect(() => decodeTransactionalAddress(rawAccountId)).toThrow(
+    expect(() => decodeNumberedSubaccountAddress(rawAccountId)).toThrow(
       NotAnAddressError,
     );
-    expect(() => decodeNamedAddress(rawAccountId)).toThrow(NotAnAddressError);
+    expect(() => decodeNamedSubaccountAddress(rawAccountId)).toThrow(
+      NotAnAddressError,
+    );
   });
 
   it("throws Ss58FormatMismatchError for the UnexpectedFormat case", () => {
     // The subclass is the "UnexpectedFormat" kind of Ss58Error (as in Python), so it is
     // catchable by instanceof; catching the Ss58Error base class still sees it.
-    const substrateGeneric = encodeAppAgentAddress({
-      appAgentId: asAppAgentId(123),
+    const substrateGeneric = encodeWorkspacePrimaryAddress({
+      workspaceId: asWorkspaceId(123),
       ss58Format: 42,
     });
     let thrown: unknown;
@@ -1448,14 +1506,14 @@ describe("options object rejection", () => {
   // non-object would otherwise get a raw "Cannot destructure property ..." TypeError instead
   // of the curated message every other rejected argument in this API produces.
   const encoders: ReadonlyArray<[string, (options: never) => string]> = [
-    ["encodeAppAgentAddress", encodeAppAgentAddress],
-    ["encodeTransactionalAddress", encodeTransactionalAddress],
-    ["encodeNamedAddress", encodeNamedAddress],
-    // encodeAppAgentAccountId used to be the one positional encoder, and so was the one
+    ["encodeWorkspacePrimaryAddress", encodeWorkspacePrimaryAddress],
+    ["encodeNumberedSubaccountAddress", encodeNumberedSubaccountAddress],
+    ["encodeNamedSubaccountAddress", encodeNamedSubaccountAddress],
+    // encodeWorkspacePrimaryAccountId used to be the one positional encoder, and so was the one
     // encoder absent from this table.
-    ["encodeAppAgentAccountId", encodeAppAgentAccountId],
-    ["encodeTransactionalAccountId", encodeTransactionalAccountId],
-    ["encodeNamedAccountId", encodeNamedAccountId],
+    ["encodeWorkspacePrimaryAccountId", encodeWorkspacePrimaryAccountId],
+    ["encodeNumberedSubaccountAccountId", encodeNumberedSubaccountAccountId],
+    ["encodeNamedSubaccountAccountId", encodeNamedSubaccountAccountId],
   ];
 
   const rejected: ReadonlyArray<[unknown, string]> = [

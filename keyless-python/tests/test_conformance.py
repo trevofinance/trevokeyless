@@ -25,14 +25,14 @@ _VECTORS_PATH = Path(__file__).resolve().parents[2] / "conformance" / "vectors.j
 # group - say `classify` from 401 vectors down to a handful - would still pass every
 # consumer. Update a number here only together with a deliberate generator change.
 _FIXTURE_GROUP_SIZES = {
-    "app_agent": 63,
-    "transactional": 64,
-    "named": 67,
+    "primary": 63,
+    "numbered_subaccount": 64,
+    "named_subaccount": 67,
     "classify": 401,
     "ss58_formats": 101,
     "ss58_decode_only": 5,
     "ss58_invalid": 37,
-    "named_invalid_encode": 16,
+    "named_subaccount_invalid_encode": 16,
     "hex_invalid": 13,
     "hex_valid": 12,
     "hex_not_an_address": 4,
@@ -91,34 +91,34 @@ class TestConformanceVectors(unittest.TestCase):
         # format, shared verbatim with the Rust and TypeScript implementations. No vector
         # carries them, so they are pinned here.
         self.assertEqual(trevokeyless.AccountType.Regular.value, 0)
-        self.assertEqual(trevokeyless.AccountType.AppAgent.value, 1)
-        self.assertEqual(trevokeyless.AccountType.Transactional.value, 2)
-        self.assertEqual(trevokeyless.AccountType.Named.value, 3)
-        self.assertEqual(trevokeyless.APP_AGENT_ACCOUNT_IDENTIFIER, 1)
-        self.assertEqual(trevokeyless.TRANSACTIONAL_ACCOUNT_IDENTIFIER, 2)
-        self.assertEqual(trevokeyless.NAMED_ACCOUNT_IDENTIFIER, 3)
+        self.assertEqual(trevokeyless.AccountType.Primary.value, 1)
+        self.assertEqual(trevokeyless.AccountType.NumberedSubaccount.value, 2)
+        self.assertEqual(trevokeyless.AccountType.NamedSubaccount.value, 3)
+        self.assertEqual(trevokeyless.WORKSPACE_PRIMARY_ACCOUNT_IDENTIFIER, 1)
+        self.assertEqual(trevokeyless.NUMBERED_SUBACCOUNT_IDENTIFIER, 2)
+        self.assertEqual(trevokeyless.NAMED_SUBACCOUNT_IDENTIFIER, 3)
 
-    def test_app_agent_vectors(self: "TestConformanceVectors") -> None:
-        for v in _VECTORS["app_agent"]:
-            with self.subTest(id=v["id"]):
+    def test_primary_vectors(self: "TestConformanceVectors") -> None:
+        for v in _VECTORS["primary"]:
+            with self.subTest(id=v["workspace_id"]):
                 self.assertEqual(
-                    trevokeyless.encode_app_agent_address(trevokeyless.AppAgentId(v["id"])),
+                    trevokeyless.encode_workspace_primary_address(trevokeyless.WorkspaceId(v["workspace_id"])),
                     v["ss58"],
                 )
                 self.assertEqual(trevokeyless.encode_address("0x" + v["hex"]), v["ss58"])
-                self.assertEqual(trevokeyless.encode_app_agent_account_id(v["id"]), "0x" + v["hex"])
+                self.assertEqual(trevokeyless.encode_workspace_primary_account_id(v["workspace_id"]), "0x" + v["hex"])
                 self.assertTrue(trevokeyless.is_keyless_account_id("0x" + v["hex"]))
                 self.assertTrue(trevokeyless.is_keyless_address(v["ss58"]))
                 info = trevokeyless.decode_address(v["ss58"])
                 self.assertEqual(info.account_id, "0x" + v["hex"])
                 # `assert isinstance` rather than assertIsInstance: it asserts the same thing
                 # and also narrows the BlockchainAccountInfo union for the type checker.
-                assert isinstance(info, trevokeyless.AppAgentAccountInfo)  # noqa: S101 - isinstance narrowing for mypy
-                self.assertEqual(info.app_agent_id, v["id"])
-                self.assertEqual(trevokeyless.decode_app_agent_address(v["ss58"]), v["id"])
+                assert isinstance(info, trevokeyless.WorkspacePrimaryAccountInfo)  # noqa: S101 - isinstance narrowing for mypy
+                self.assertEqual(info.workspace_id, v["workspace_id"])
+                self.assertEqual(trevokeyless.decode_workspace_primary_address(v["ss58"]), v["workspace_id"])
                 # The typed account-id decoder reports the same identifiers from the raw
                 # account id (which carries no SS58 format).
-                self.assertEqual(trevokeyless.decode_app_agent_account_id("0x" + v["hex"]), v["id"])
+                self.assertEqual(trevokeyless.decode_workspace_primary_account_id("0x" + v["hex"]), v["workspace_id"])
                 # decode_address_with_format reports the same classification plus the
                 # format found in the address (here the canonical Trevo format).
                 self.assertEqual(
@@ -126,21 +126,21 @@ class TestConformanceVectors(unittest.TestCase):
                     (info, trevokeyless.SS58_FORMAT_TREVO_ASSET_HUB),
                 )
 
-    def test_transactional_vectors(self: "TestConformanceVectors") -> None:
-        for v in _VECTORS["transactional"]:
-            with self.subTest(aa=v["aa"], ta=v["ta"]):
+    def test_numbered_subaccount_vectors(self: "TestConformanceVectors") -> None:
+        for v in _VECTORS["numbered_subaccount"]:
+            with self.subTest(workspace_id=v["workspace_id"], numbered_subaccount_id=v["numbered_subaccount_id"]):
                 self.assertEqual(
-                    trevokeyless.encode_transactional_address(
-                        app_agent_id=trevokeyless.AppAgentId(v["aa"]),
-                        ta_id=trevokeyless.TransactionalId(v["ta"]),
+                    trevokeyless.encode_numbered_subaccount_address(
+                        workspace_id=trevokeyless.WorkspaceId(v["workspace_id"]),
+                        numbered_subaccount_id=trevokeyless.NumberedSubaccountId(v["numbered_subaccount_id"]),
                     ),
                     v["ss58"],
                 )
                 self.assertEqual(trevokeyless.encode_address("0x" + v["hex"]), v["ss58"])
                 self.assertEqual(
-                    trevokeyless.encode_transactional_account_id(
-                        app_agent_id=trevokeyless.AppAgentId(v["aa"]),
-                        ta_id=trevokeyless.TransactionalId(v["ta"]),
+                    trevokeyless.encode_numbered_subaccount_account_id(
+                        workspace_id=trevokeyless.WorkspaceId(v["workspace_id"]),
+                        numbered_subaccount_id=trevokeyless.NumberedSubaccountId(v["numbered_subaccount_id"]),
                     ),
                     "0x" + v["hex"],
                 )
@@ -148,32 +148,37 @@ class TestConformanceVectors(unittest.TestCase):
                 self.assertTrue(trevokeyless.is_keyless_address(v["ss58"]))
                 info = trevokeyless.decode_address(v["ss58"])
                 self.assertEqual(info.account_id, "0x" + v["hex"])
-                assert isinstance(info, trevokeyless.TransactionalAccountInfo)  # noqa: S101
-                self.assertEqual((info.app_agent_id, info.ta_id), (v["aa"], v["ta"]))
-                self.assertEqual(trevokeyless.decode_transactional_address(v["ss58"]), (v["aa"], v["ta"]))
+                assert isinstance(info, trevokeyless.NumberedSubaccountInfo)  # noqa: S101
                 self.assertEqual(
-                    trevokeyless.decode_transactional_account_id("0x" + v["hex"]),
-                    (v["aa"], v["ta"]),
+                    (info.workspace_id, info.numbered_subaccount_id), (v["workspace_id"], v["numbered_subaccount_id"])
+                )
+                self.assertEqual(
+                    trevokeyless.decode_numbered_subaccount_address(v["ss58"]),
+                    (v["workspace_id"], v["numbered_subaccount_id"]),
+                )
+                self.assertEqual(
+                    trevokeyless.decode_numbered_subaccount_account_id("0x" + v["hex"]),
+                    (v["workspace_id"], v["numbered_subaccount_id"]),
                 )
                 self.assertEqual(
                     trevokeyless.decode_address_with_format(v["ss58"]),
                     (info, trevokeyless.SS58_FORMAT_TREVO_ASSET_HUB),
                 )
 
-    def test_named_vectors(self: "TestConformanceVectors") -> None:
-        for v in _VECTORS["named"]:
-            with self.subTest(aa=v["aa"], name=v["name"]):
+    def test_named_subaccount_vectors(self: "TestConformanceVectors") -> None:
+        for v in _VECTORS["named_subaccount"]:
+            with self.subTest(workspace_id=v["workspace_id"], name=v["name"]):
                 self.assertEqual(
-                    trevokeyless.encode_named_address(
-                        app_agent_id=trevokeyless.AppAgentId(v["aa"]),
+                    trevokeyless.encode_named_subaccount_address(
+                        workspace_id=trevokeyless.WorkspaceId(v["workspace_id"]),
                         account_name=v["name"],
                     ),
                     v["ss58"],
                 )
                 self.assertEqual(trevokeyless.encode_address("0x" + v["hex"]), v["ss58"])
                 self.assertEqual(
-                    trevokeyless.encode_named_account_id(
-                        app_agent_id=trevokeyless.AppAgentId(v["aa"]),
+                    trevokeyless.encode_named_subaccount_account_id(
+                        workspace_id=trevokeyless.WorkspaceId(v["workspace_id"]),
                         account_name=v["name"],
                     ),
                     "0x" + v["hex"],
@@ -182,12 +187,14 @@ class TestConformanceVectors(unittest.TestCase):
                 self.assertTrue(trevokeyless.is_keyless_address(v["ss58"]))
                 info = trevokeyless.decode_address(v["ss58"])
                 self.assertEqual(info.account_id, "0x" + v["hex"])
-                assert isinstance(info, trevokeyless.NamedAccountInfo)  # noqa: S101 - isinstance narrowing for mypy
-                self.assertEqual((info.app_agent_id, info.account_name), (v["aa"], v["name"]))
-                self.assertEqual(trevokeyless.decode_named_address(v["ss58"]), (v["aa"], v["name"]))
+                assert isinstance(info, trevokeyless.NamedSubaccountInfo)  # noqa: S101 - isinstance narrowing for mypy
+                self.assertEqual((info.workspace_id, info.account_name), (v["workspace_id"], v["name"]))
                 self.assertEqual(
-                    trevokeyless.decode_named_account_id("0x" + v["hex"]),
-                    (v["aa"], v["name"]),
+                    trevokeyless.decode_named_subaccount_address(v["ss58"]), (v["workspace_id"], v["name"])
+                )
+                self.assertEqual(
+                    trevokeyless.decode_named_subaccount_account_id("0x" + v["hex"]),
+                    (v["workspace_id"], v["name"]),
                 )
                 self.assertEqual(
                     trevokeyless.decode_address_with_format(v["ss58"]),
@@ -200,8 +207,8 @@ class TestConformanceVectors(unittest.TestCase):
             with self.subTest(hex=v["hex"]):
                 info = trevokeyless.decode_account_id("0x" + v["hex"])
                 self.assertEqual(info.account_type.name, expected["type"])
-                self.assertEqual(getattr(info, "app_agent_id", None), expected.get("app_agent_id"))
-                self.assertEqual(getattr(info, "ta_id", None), expected.get("ta_id"))
+                self.assertEqual(getattr(info, "workspace_id", None), expected.get("workspace_id"))
+                self.assertEqual(getattr(info, "numbered_subaccount_id", None), expected.get("numbered_subaccount_id"))
                 self.assertEqual(getattr(info, "account_name", None), expected.get("name"))
                 self.assertEqual(trevokeyless.is_keyless_account_id("0x" + v["hex"]), expected["type"] != "Regular")
                 # Decoding a raw account id reports no address: raw bytes carry no SS58
@@ -301,9 +308,9 @@ class TestConformanceVectors(unittest.TestCase):
                 # raises the same kind (never an AccountTypeMismatchError, never a
                 # bool from is_keyless_address).
                 for entry_point in (
-                    trevokeyless.decode_app_agent_address,
-                    trevokeyless.decode_transactional_address,
-                    trevokeyless.decode_named_address,
+                    trevokeyless.decode_workspace_primary_address,
+                    trevokeyless.decode_numbered_subaccount_address,
+                    trevokeyless.decode_named_subaccount_address,
                     trevokeyless.is_keyless_address,
                 ):
                     with self.assertRaises(Ss58Error) as ctx_typed:
@@ -314,20 +321,22 @@ class TestConformanceVectors(unittest.TestCase):
                         f"{entry_point.__name__} must report the pinned kind: {v['reason']}",
                     )
 
-    def test_named_invalid_encode_vectors(self: "TestConformanceVectors") -> None:
+    def test_named_subaccount_invalid_encode_vectors(self: "TestConformanceVectors") -> None:
         # Names every implementation must reject at encode time. The error_kind field
         # pins the failure classification (the Rust AccountNameError variant name, carried
         # here by AccountNameError.kind), so the name-validation taxonomy cannot drift
         # apart unnoticed. The rule is the UTF-8 *byte* length of the name, not its number
         # of code points: "héllo12345" (10 code points, 11 bytes) is an InvalidLength,
         # while "café12345" (9 code points, 10 bytes) is an InvalidCharacter.
-        for v in _VECTORS["named_invalid_encode"]:
+        for v in _VECTORS["named_subaccount_invalid_encode"]:
             with self.subTest(name=v["name"], reason=v["reason"]):
                 with self.assertRaises(
                     trevokeyless.AccountNameError,
                     msg=f"{v['name']!r} must be rejected: {v['reason']}",
                 ) as ctx:
-                    trevokeyless.encode_named_address(app_agent_id=trevokeyless.AppAgentId(1), account_name=v["name"])
+                    trevokeyless.encode_named_subaccount_address(
+                        workspace_id=trevokeyless.WorkspaceId(1), account_name=v["name"]
+                    )
                 self.assertEqual(
                     ctx.exception.kind,
                     v["error_kind"],
@@ -339,8 +348,8 @@ class TestConformanceVectors(unittest.TestCase):
                 self.assertEqual(str(ctx.exception), v["message"])
                 # The account-id encoder validates the name identically.
                 with self.assertRaises(trevokeyless.AccountNameError) as ctx_id:
-                    trevokeyless.encode_named_account_id(
-                        app_agent_id=trevokeyless.AppAgentId(1), account_name=v["name"]
+                    trevokeyless.encode_named_subaccount_account_id(
+                        workspace_id=trevokeyless.WorkspaceId(1), account_name=v["name"]
                     )
                 self.assertEqual(ctx_id.exception.kind, v["error_kind"])
 
@@ -353,9 +362,9 @@ class TestConformanceVectors(unittest.TestCase):
             "decode_account_id": trevokeyless.decode_account_id,
             "encode_address": trevokeyless.encode_address,
             "is_keyless_account_id": trevokeyless.is_keyless_account_id,
-            "decode_app_agent_account_id": trevokeyless.decode_app_agent_account_id,
-            "decode_transactional_account_id": trevokeyless.decode_transactional_account_id,
-            "decode_named_account_id": trevokeyless.decode_named_account_id,
+            "decode_workspace_primary_account_id": trevokeyless.decode_workspace_primary_account_id,
+            "decode_numbered_subaccount_account_id": trevokeyless.decode_numbered_subaccount_account_id,
+            "decode_named_subaccount_account_id": trevokeyless.decode_named_subaccount_account_id,
         }
         for v in _VECTORS["hex_invalid"]:
             # The ParseAccountIdError message is shared verbatim with Rust and TypeScript.
@@ -383,9 +392,9 @@ class TestConformanceVectors(unittest.TestCase):
             "decode_address": trevokeyless.decode_address,
             "is_keyless_address": trevokeyless.is_keyless_address,
             "decode_address_with_format": trevokeyless.decode_address_with_format,
-            "decode_app_agent_address": trevokeyless.decode_app_agent_address,
-            "decode_transactional_address": trevokeyless.decode_transactional_address,
-            "decode_named_address": trevokeyless.decode_named_address,
+            "decode_workspace_primary_address": trevokeyless.decode_workspace_primary_address,
+            "decode_numbered_subaccount_address": trevokeyless.decode_numbered_subaccount_address,
+            "decode_named_subaccount_address": trevokeyless.decode_named_subaccount_address,
         }
         for v in _VECTORS["hex_not_an_address"]:
             for label, entry_point in entry_points.items():
@@ -407,9 +416,9 @@ class TestConformanceVectors(unittest.TestCase):
             "decode_account_id": trevokeyless.decode_account_id,
             "is_keyless_account_id": trevokeyless.is_keyless_account_id,
             "encode_address": trevokeyless.encode_address,
-            "decode_app_agent_account_id": trevokeyless.decode_app_agent_account_id,
-            "decode_transactional_account_id": trevokeyless.decode_transactional_account_id,
-            "decode_named_account_id": trevokeyless.decode_named_account_id,
+            "decode_workspace_primary_account_id": trevokeyless.decode_workspace_primary_account_id,
+            "decode_numbered_subaccount_account_id": trevokeyless.decode_numbered_subaccount_account_id,
+            "decode_named_subaccount_account_id": trevokeyless.decode_named_subaccount_account_id,
         }
         for v in _VECTORS["address_not_an_account_id"]:
             for label, entry_point in entry_points.items():
@@ -432,8 +441,8 @@ class TestConformanceVectors(unittest.TestCase):
                 info = trevokeyless.decode_account_id(v["input"])
                 self.assertEqual(info.account_id, v["account_id"])
                 self.assertEqual(info.account_type.name, expected["type"])
-                self.assertEqual(getattr(info, "app_agent_id", None), expected.get("app_agent_id"))
-                self.assertEqual(getattr(info, "ta_id", None), expected.get("ta_id"))
+                self.assertEqual(getattr(info, "workspace_id", None), expected.get("workspace_id"))
+                self.assertEqual(getattr(info, "numbered_subaccount_id", None), expected.get("numbered_subaccount_id"))
                 self.assertEqual(getattr(info, "account_name", None), expected.get("name"))
                 # Raw account bytes carry no address, so decode_account_id leaves the
                 # address field unset; render one with encode_address.
@@ -463,16 +472,16 @@ class TestConformanceVectors(unittest.TestCase):
 
             encoders: dict[str, Callable[[int], str]] = {
                 "encode_address": encode_raw_address,
-                "encode_app_agent_address": lambda fmt: trevokeyless.encode_app_agent_address(
-                    trevokeyless.AppAgentId(123), ss58_format=fmt
+                "encode_workspace_primary_address": lambda fmt: trevokeyless.encode_workspace_primary_address(
+                    trevokeyless.WorkspaceId(123), ss58_format=fmt
                 ),
-                "encode_transactional_address": lambda fmt: trevokeyless.encode_transactional_address(
-                    app_agent_id=trevokeyless.AppAgentId(123),
-                    ta_id=trevokeyless.TransactionalId(456),
+                "encode_numbered_subaccount_address": lambda fmt: trevokeyless.encode_numbered_subaccount_address(
+                    workspace_id=trevokeyless.WorkspaceId(123),
+                    numbered_subaccount_id=trevokeyless.NumberedSubaccountId(456),
                     ss58_format=fmt,
                 ),
-                "encode_named_address": lambda fmt: trevokeyless.encode_named_address(
-                    app_agent_id=trevokeyless.AppAgentId(123),
+                "encode_named_subaccount_address": lambda fmt: trevokeyless.encode_named_subaccount_address(
+                    workspace_id=trevokeyless.WorkspaceId(123),
                     account_name=trevokeyless.AccountName("hot-wallet"),
                     ss58_format=fmt,
                 ),
@@ -489,16 +498,16 @@ class TestConformanceVectors(unittest.TestCase):
         # contract (the rendered message is per-language); this pins it for every
         # (decoder, actual-type) mismatch.
         address_decoders: dict[str, Callable[[str], object]] = {
-            "AppAgent": trevokeyless.decode_app_agent_address,
-            "Transactional": trevokeyless.decode_transactional_address,
-            "Named": trevokeyless.decode_named_address,
+            "Primary": trevokeyless.decode_workspace_primary_address,
+            "NumberedSubaccount": trevokeyless.decode_numbered_subaccount_address,
+            "NamedSubaccount": trevokeyless.decode_named_subaccount_address,
         }
         # The account-id decoders classify the same accounts from their raw form and must
         # report the identical (expected, found) pair.
         account_id_decoders: dict[str, Callable[[str], object]] = {
-            "AppAgent": trevokeyless.decode_app_agent_account_id,
-            "Transactional": trevokeyless.decode_transactional_account_id,
-            "Named": trevokeyless.decode_named_account_id,
+            "Primary": trevokeyless.decode_workspace_primary_account_id,
+            "NumberedSubaccount": trevokeyless.decode_numbered_subaccount_account_id,
+            "NamedSubaccount": trevokeyless.decode_named_subaccount_account_id,
         }
         for v in _VECTORS["type_mismatch"]:
             for label, decode, value in (
@@ -524,7 +533,7 @@ class TestConformanceVectors(unittest.TestCase):
         decoders: dict[str, Callable[[str, int], object]] = {
             "decode_address": lambda address, fmt: trevokeyless.decode_address(address, ss58_format=fmt),
             "is_keyless_address": lambda address, fmt: trevokeyless.is_keyless_address(address, ss58_format=fmt),
-            "decode_app_agent_address": lambda address, fmt: trevokeyless.decode_app_agent_address(
+            "decode_workspace_primary_address": lambda address, fmt: trevokeyless.decode_workspace_primary_address(
                 address, ss58_format=fmt
             ),
         }
@@ -549,12 +558,14 @@ class TestConformanceVectors(unittest.TestCase):
         """
         entry_points: dict[str, Callable[[Any], object]] = {
             "encode_address": lambda fmt: trevokeyless.encode_address(account_id, ss58_format=fmt),
-            "encode_app_agent_address": lambda fmt: trevokeyless.encode_app_agent_address(
-                trevokeyless.AppAgentId(123), ss58_format=fmt
+            "encode_workspace_primary_address": lambda fmt: trevokeyless.encode_workspace_primary_address(
+                trevokeyless.WorkspaceId(123), ss58_format=fmt
             ),
             "decode_address": lambda fmt: trevokeyless.decode_address(address, ss58_format=fmt),
             "is_keyless_address": lambda fmt: trevokeyless.is_keyless_address(address, ss58_format=fmt),
-            "decode_app_agent_address": lambda fmt: trevokeyless.decode_app_agent_address(address, ss58_format=fmt),
+            "decode_workspace_primary_address": lambda fmt: trevokeyless.decode_workspace_primary_address(
+                address, ss58_format=fmt
+            ),
         }
         for label, call in entry_points.items():
             with self.subTest(value=value, entry_point=label):
@@ -587,9 +598,9 @@ class TestConformanceVectors(unittest.TestCase):
         exported = {
             "ACCOUNT_ID_LENGTH": trevokeyless.ACCOUNT_ID_LENGTH,
             "ACCOUNT_NAME_LENGTH": trevokeyless.ACCOUNT_NAME_LENGTH,
-            "APP_AGENT_ACCOUNT_IDENTIFIER": trevokeyless.APP_AGENT_ACCOUNT_IDENTIFIER,
-            "TRANSACTIONAL_ACCOUNT_IDENTIFIER": trevokeyless.TRANSACTIONAL_ACCOUNT_IDENTIFIER,
-            "NAMED_ACCOUNT_IDENTIFIER": trevokeyless.NAMED_ACCOUNT_IDENTIFIER,
+            "WORKSPACE_PRIMARY_ACCOUNT_IDENTIFIER": trevokeyless.WORKSPACE_PRIMARY_ACCOUNT_IDENTIFIER,
+            "NUMBERED_SUBACCOUNT_IDENTIFIER": trevokeyless.NUMBERED_SUBACCOUNT_IDENTIFIER,
+            "NAMED_SUBACCOUNT_IDENTIFIER": trevokeyless.NAMED_SUBACCOUNT_IDENTIFIER,
             "SS58_FORMAT_TREVO_ASSET_HUB": trevokeyless.SS58_FORMAT_TREVO_ASSET_HUB,
             "SS58_MAX_ADDRESS_LENGTH": trevokeyless.SS58_MAX_ADDRESS_LENGTH,
             "U32_MAX": trevokeyless.U32_MAX,
@@ -607,7 +618,7 @@ class TestConformanceVectors(unittest.TestCase):
         # TypeScript raises RangeError for both — so no error_kind is pinned.
         for v in _VECTORS["u32_invalid_encode"]:
             with self.subTest(value=v["value"], reason=v["reason"]):
-                for identifier in (trevokeyless.AppAgentId, trevokeyless.TransactionalId):
+                for identifier in (trevokeyless.WorkspaceId, trevokeyless.NumberedSubaccountId):
                     with self.assertRaises((TypeError, ValueError)):
                         identifier(v["value"])
                 # The group is named *_encode, so drive the encoders too, not just the
@@ -618,16 +629,16 @@ class TestConformanceVectors(unittest.TestCase):
                 # typed Any, standing in for an untyped caller); the *other* argument of each
                 # encoder is a valid, properly constructed identifier or name.
                 encoders: list[Callable[[Any], object]] = [
-                    trevokeyless.encode_app_agent_account_id,
-                    trevokeyless.encode_app_agent_address,
-                    lambda value: trevokeyless.encode_transactional_account_id(
-                        app_agent_id=value, ta_id=trevokeyless.TransactionalId(1)
+                    trevokeyless.encode_workspace_primary_account_id,
+                    trevokeyless.encode_workspace_primary_address,
+                    lambda value: trevokeyless.encode_numbered_subaccount_account_id(
+                        workspace_id=value, numbered_subaccount_id=trevokeyless.NumberedSubaccountId(1)
                     ),
-                    lambda value: trevokeyless.encode_transactional_account_id(
-                        app_agent_id=trevokeyless.AppAgentId(1), ta_id=value
+                    lambda value: trevokeyless.encode_numbered_subaccount_account_id(
+                        workspace_id=trevokeyless.WorkspaceId(1), numbered_subaccount_id=value
                     ),
-                    lambda value: trevokeyless.encode_named_account_id(
-                        app_agent_id=value, account_name=trevokeyless.AccountName("hot-wallet")
+                    lambda value: trevokeyless.encode_named_subaccount_account_id(
+                        workspace_id=value, account_name=trevokeyless.AccountName("hot-wallet")
                     ),
                 ]
                 for encode in encoders:

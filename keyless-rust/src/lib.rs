@@ -2,55 +2,43 @@
 //!
 //! ## What is a keyless account?
 //!
-//! A **keyless account** is a 32-byte on-chain account identifier whose private key is
-//! deliberately unknown. Its bytes are deterministically derived from a set of logical
-//! identifiers (see byte layout below), so anyone can compute the address from the identifiers
-//! and read back, by inspecting the bytes alone, which App Agent controls the account under
-//! the Trevo chain's rules.
+//! A **keyless account** is a 32-byte account ID derived from a Workspace ID, an account
+//! type, and, for a subaccount, its number or name. The runtime establishes authority to
+//! act for the Workspace and rejects direct signatures from keyless accounts.
 //!
-//! Because no private key is known, keyless accounts cannot sign transactions. Instead, an App
-//! Agent submits **App Transactions** to act on behalf of its keyless accounts.
+//! Decoding recovers embedded identifiers. Workspace existence, issuer identity, and
+//! permission to act require separate evidence. See the
+//! [security model](https://github.com/trevo-finance/trevokeyless/blob/main/docs/security-model.md).
 //!
-//! **Classification is not authorization.** The keyless checksum involves no key material and
-//! no secret of any kind: *anyone* can construct a valid keyless account embedding *any*
-//! AppAgentId, for free. A successful decode therefore proves only that the bytes follow the
-//! keyless layout — never that the embedded App Agent created, requested, or authorized the
-//! account. Never grant privileges (allow-listing, fee waivers, webhook trust, ...) to an
-//! account merely because it decodes to a particular AppAgentId. See the
-//! [security model](https://github.com/trevo-finance/trevokeyless/blob/main/docs/security-model.md) for the
-//! full contract.
-//!
-//! There are three keyless account types:
-//!
-//! | Type | Constant | Controlled by |
-//! |------|----------|---------------|
-//! | App Agent root | `APP_AGENT_ACCOUNT_IDENTIFIER` (1) | the App Agent |
-//! | Transactional  | `TRANSACTIONAL_ACCOUNT_IDENTIFIER` (2) | the App Agent |
-//! | Named          | `NAMED_ACCOUNT_IDENTIFIER` (3) | the App Agent |
+//! | Account type | Byte `[4]` constant |
+//! |--------------|---------------------|
+//! | Workspace primary account | `WORKSPACE_PRIMARY_ACCOUNT_IDENTIFIER` (1) |
+//! | Numbered subaccount | `NUMBERED_SUBACCOUNT_IDENTIFIER` (2) |
+//! | Named subaccount | `NAMED_SUBACCOUNT_IDENTIFIER` (3) |
 //!
 //! ## Byte layout
 //!
 //! Every keyless account is 32 bytes. The first N bytes form the **open part** (plain-text
 //! identifiers); the remaining bytes are a truncated Blake2b-256 checksum of the open part.
 //! Decoding reads the open part, recomputes the checksum, and compares it — an account that
-//! fails this check is treated as a regular (non-keyless) account. For Named accounts the
+//! fails this check is treated as a regular (non-keyless) account. For named subaccounts the
 //! name bytes must additionally pass charset validation (`0-9 a-z A-Z - #`); an account
 //! carrying a valid checksum over out-of-charset name bytes is also treated as regular.
 //!
 //! ```text
-//! AppAgent Account (open part: 5 bytes, checksum: 27 bytes):
-//!   [0..=3]  AppAgentId (little-endian u32)
+//! Workspace primary account (open part: 5 bytes, checksum: 27 bytes):
+//!   [0..=3]  WorkspaceId (little-endian u32)
 //!   [4]      Account type identifier = 1
 //!   [5..=31] blake2_256(open_part)[5..=31]
 //!
-//! Transactional Account (open part: 9 bytes, checksum: 23 bytes):
-//!   [0..=3]  AppAgentId (little-endian u32)
+//! Numbered subaccount (open part: 9 bytes, checksum: 23 bytes):
+//!   [0..=3]  WorkspaceId (little-endian u32)
 //!   [4]      Account type identifier = 2
-//!   [5..=8]  TransactionalId (little-endian u32)
+//!   [5..=8]  NumberedSubaccountId (little-endian u32)
 //!   [9..=31] blake2_256(open_part)[9..=31]
 //!
-//! Named Account (open part: 15 bytes, checksum: 17 bytes):
-//!   [0..=3]  AppAgentId (little-endian u32)
+//! Named subaccount (open part: 15 bytes, checksum: 17 bytes):
+//!   [0..=3]  WorkspaceId (little-endian u32)
 //!   [4]      Account type identifier = 3
 //!   [5..=14] AccountName (10 bytes, restricted charset: 0-9 a-z A-Z - #)
 //!   [15..=31] blake2_256(open_part)[15..=31]
@@ -58,17 +46,17 @@
 //!
 //! ## Public interface
 //!
-//! - [`encode_app_agent_account`] — derive the root account for an App Agent.
-//! - [`encode_transactional_account`] — derive a transactional sub-account.
-//! - [`encode_named_account`] — derive a named sub-account.
+//! - [`encode_workspace_primary_account`] — derive the Workspace primary account.
+//! - [`encode_numbered_subaccount`] — derive a numbered subaccount.
+//! - [`encode_named_subaccount`] — derive a named subaccount.
 //! - [`decode_account_info`] — classify any account and extract its embedded identifiers.
-//! - [`decode_app_agent_account`] — decode and return only the `AppAgentId` (errors if not an
-//!   App Agent account).
-//! - [`decode_transactional_account`] — decode and return
-//!   [`TransactionalAccountIdentifiers`].
-//! - [`decode_named_account`] — decode and return [`NamedAccountIdentifiers`].
+//! - [`decode_workspace_primary_account`] — decode a Workspace primary account and return its
+//!   `WorkspaceId`.
+//! - [`decode_numbered_subaccount`] — decode and return
+//!   [`NumberedSubaccountIdentifiers`].
+//! - [`decode_named_subaccount`] — decode and return [`NamedSubaccountIdentifiers`].
 //! - [`is_keyless_account`] — returns `true` if the account passes keyless checksum verification
-//!   *and*, for a Named account, its name bytes pass charset validation (performs up to one
+//!   *and*, for a named subaccount, its name bytes pass charset validation (performs up to one
 //!   Blake2b-256 hash internally).
 //! - [`AccountId32`] renders as, and parses from, the raw interchange form `0x` + 64 hex
 //!   characters (`Display` / `FromStr`, the latter returning [`ParseAccountIdError`] on
@@ -76,8 +64,8 @@
 //!   `decodeAccountId` entry points accept.
 //! - Layout constants, shared by name with the Python and TypeScript libraries:
 //!   [`ACCOUNT_ID_LENGTH`] (32), [`ACCOUNT_NAME_LENGTH`] (10), and the byte-`[4]`
-//!   discriminants [`APP_AGENT_ACCOUNT_IDENTIFIER`], [`TRANSACTIONAL_ACCOUNT_IDENTIFIER`],
-//!   [`NAMED_ACCOUNT_IDENTIFIER`].
+//!   discriminants [`WORKSPACE_PRIMARY_ACCOUNT_IDENTIFIER`], [`NUMBERED_SUBACCOUNT_IDENTIFIER`],
+//!   [`NAMED_SUBACCOUNT_IDENTIFIER`].
 //!
 //! ## Cargo features
 //!
@@ -115,13 +103,13 @@
 //! ```rust
 //! use trevokeyless::*;
 //!
-//! // Encode an AppAgent root account
-//! let app_agent_id = AppAgentId::new(123);
-//! let account = encode_app_agent_account(app_agent_id);
+//! // Encode a Workspace primary account
+//! let workspace_id = WorkspaceId::new(123);
+//! let account = encode_workspace_primary_account(workspace_id);
 //!
 //! // Decode it back
-//! let decoded_id = decode_app_agent_account(&account).unwrap();
-//! assert_eq!(decoded_id, app_agent_id);
+//! let decoded_id = decode_workspace_primary_account(&account).unwrap();
+//! assert_eq!(decoded_id, workspace_id);
 //!
 //! // SS58 address encoding (feature `ss58`)
 //! # #[cfg(feature = "ss58")]

@@ -4,9 +4,9 @@
  *
  * `src/keyless.ts` is the package's single entry point (`package.json` `exports`), so
  * its runtime exports are exactly what `require("@trevofinance/trevokeyless")`
- * resolves. The type-only exports (`AccountName`, `AppAgentId`, `TransactionalId`, the `*Options` /
+ * resolves. The type-only exports (`AccountName`, `WorkspaceId`, `NumberedSubaccountId`, the `*Options` /
  * `*Identifiers` argument shapes, `BlockchainAccountInfo` and its four variants,
- * `DecodedAddressWithFormat`, `DecodedTransactionalAddress`, `DecodedNamedAddress`,
+ * `DecodedAddressWithFormat`, `DecodedNumberedSubaccountAddress`, `DecodedNamedSubaccountAddress`,
  * `Ss58ErrorKind`, `AccountNameErrorKind`) are erased at compile time and must not
  * appear at runtime.
  */
@@ -17,43 +17,43 @@ describe("Public surface", () => {
     const expected = [
       "ACCOUNT_ID_LENGTH",
       "ACCOUNT_NAME_LENGTH",
-      "APP_AGENT_ACCOUNT_IDENTIFIER",
       "AccountNameError",
       "AccountType",
       "AccountTypeMismatchError",
-      "NAMED_ACCOUNT_IDENTIFIER",
+      "NAMED_SUBACCOUNT_IDENTIFIER",
+      "NUMBERED_SUBACCOUNT_IDENTIFIER",
       "NotAnAddressError",
       "ParseAccountIdError",
       "SS58_FORMAT_TREVO_ASSET_HUB",
       "SS58_MAX_ADDRESS_LENGTH",
       "Ss58Error",
       "Ss58FormatMismatchError",
-      "TRANSACTIONAL_ACCOUNT_IDENTIFIER",
       "U32_MAX",
+      "WORKSPACE_PRIMARY_ACCOUNT_IDENTIFIER",
       "accountName",
-      "appAgentId",
       "decodeAccountId",
       "decodeAddress",
       "decodeAddressWithFormat",
-      "decodeAppAgentAccountId",
-      "decodeAppAgentAddress",
-      "decodeNamedAccountId",
-      "decodeNamedAddress",
-      "decodeTransactionalAccountId",
-      "decodeTransactionalAddress",
+      "decodeNamedSubaccountAccountId",
+      "decodeNamedSubaccountAddress",
+      "decodeNumberedSubaccountAccountId",
+      "decodeNumberedSubaccountAddress",
+      "decodeWorkspacePrimaryAccountId",
+      "decodeWorkspacePrimaryAddress",
       "encodeAddress",
-      "encodeAppAgentAccountId",
-      "encodeAppAgentAddress",
-      "encodeNamedAccountId",
-      "encodeNamedAddress",
-      "encodeTransactionalAccountId",
-      "encodeTransactionalAddress",
+      "encodeNamedSubaccountAccountId",
+      "encodeNamedSubaccountAddress",
+      "encodeNumberedSubaccountAccountId",
+      "encodeNumberedSubaccountAddress",
+      "encodeWorkspacePrimaryAccountId",
+      "encodeWorkspacePrimaryAddress",
       "isAccountName",
-      "isAppAgentId",
       "isKeylessAccountId",
       "isKeylessAddress",
-      "isTransactionalId",
-      "transactionalId",
+      "isNumberedSubaccountId",
+      "isWorkspaceId",
+      "numberedSubaccountId",
+      "workspaceId",
     ];
     expect(Object.keys(keyless).sort()).toEqual(expected);
   });
@@ -68,8 +68,8 @@ describe("Public surface", () => {
     expect(keyless.SS58_MAX_ADDRESS_LENGTH).toBe(50);
     expect(keyless.U32_MAX).toBe(4294967295);
     expect(keyless.accountName("Treasury-1")).toBe("Treasury-1");
-    expect(keyless.appAgentId(123)).toBe(123);
-    expect(keyless.transactionalId(7)).toBe(7);
+    expect(keyless.workspaceId(123)).toBe(123);
+    expect(keyless.numberedSubaccountId(7)).toBe(7);
     expect(Object.isFrozen(keyless.AccountType)).toBe(true);
   });
 
@@ -77,16 +77,18 @@ describe("Public surface", () => {
     // The byte-[4] discriminant of a keyless account id equals the numeric AccountType
     // value of its variant, in all three implementations; the constants carry the same
     // names as the Rust ones.
-    expect(keyless.APP_AGENT_ACCOUNT_IDENTIFIER).toBe(1);
-    expect(keyless.TRANSACTIONAL_ACCOUNT_IDENTIFIER).toBe(2);
-    expect(keyless.NAMED_ACCOUNT_IDENTIFIER).toBe(3);
-    expect(keyless.APP_AGENT_ACCOUNT_IDENTIFIER).toBe(
-      keyless.AccountType.AppAgent,
+    expect(keyless.WORKSPACE_PRIMARY_ACCOUNT_IDENTIFIER).toBe(1);
+    expect(keyless.NUMBERED_SUBACCOUNT_IDENTIFIER).toBe(2);
+    expect(keyless.NAMED_SUBACCOUNT_IDENTIFIER).toBe(3);
+    expect(keyless.WORKSPACE_PRIMARY_ACCOUNT_IDENTIFIER).toBe(
+      keyless.AccountType.Primary,
     );
-    expect(keyless.TRANSACTIONAL_ACCOUNT_IDENTIFIER).toBe(
-      keyless.AccountType.Transactional,
+    expect(keyless.NUMBERED_SUBACCOUNT_IDENTIFIER).toBe(
+      keyless.AccountType.NumberedSubaccount,
     );
-    expect(keyless.NAMED_ACCOUNT_IDENTIFIER).toBe(keyless.AccountType.Named);
+    expect(keyless.NAMED_SUBACCOUNT_IDENTIFIER).toBe(
+      keyless.AccountType.NamedSubaccount,
+    );
   });
 
   it("exports the error classes with their names and prototype chain", () => {
@@ -114,8 +116,8 @@ describe("Public surface", () => {
     expect(nameError.name).toBe("AccountNameError");
     expect(nameError).toBeInstanceOf(Error);
     const typeMismatch = new keyless.AccountTypeMismatchError(
-      keyless.AccountType.AppAgent,
-      keyless.AccountType.Named,
+      keyless.AccountType.Primary,
+      keyless.AccountType.NamedSubaccount,
     );
     expect(typeMismatch.name).toBe("AccountTypeMismatchError");
     expect(typeMismatch).toBeInstanceOf(Error);
@@ -139,21 +141,21 @@ describe("Public surface", () => {
     for (const typeOnly of [
       "BlockchainAccountInfo",
       "RegularAccountInfo",
-      "AppAgentAccountInfo",
-      "TransactionalAccountInfo",
-      "NamedAccountInfo",
+      "WorkspacePrimaryAccountInfo",
+      "NumberedSubaccountInfo",
+      "NamedSubaccountInfo",
       "AccountName",
-      "AppAgentId",
-      "TransactionalId",
-      "AppAgentAddressOptions",
-      "AppAgentAccountIdentifiers",
-      "TransactionalAddressOptions",
-      "TransactionalAccountIdentifiers",
-      "NamedAddressOptions",
-      "NamedAccountIdentifiers",
+      "WorkspaceId",
+      "NumberedSubaccountId",
+      "WorkspacePrimaryAddressOptions",
+      "WorkspacePrimaryAccountIdentifiers",
+      "NumberedSubaccountAddressOptions",
+      "NumberedSubaccountIdentifiers",
+      "NamedSubaccountAddressOptions",
+      "NamedSubaccountIdentifiers",
       "DecodedAddressWithFormat",
-      "DecodedTransactionalAddress",
-      "DecodedNamedAddress",
+      "DecodedNumberedSubaccountAddress",
+      "DecodedNamedSubaccountAddress",
       "Ss58ErrorKind",
       "AccountNameErrorKind",
       "BlockchainAddress",

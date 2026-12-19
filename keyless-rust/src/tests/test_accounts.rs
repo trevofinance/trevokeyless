@@ -5,7 +5,7 @@ use crate::*;
 
 #[test]
 fn pad_then_unpad_round_trips() {
-    let core = encode_app_agent_account(AppAgentId::new(123));
+    let core = encode_workspace_primary_account(WorkspaceId::new(123));
 
     let wide64 = AccountId64::from(core);
     assert_eq!(wide64.to_account_id32(), Some(core));
@@ -16,9 +16,9 @@ fn pad_then_unpad_round_trips() {
 
 #[test]
 fn pad_writes_the_core_then_zeros() {
-    let core = encode_transactional_account(TransactionalAccountIdentifiers::new(
-        AppAgentId::new(7),
-        TransactionalId::new(9),
+    let core = encode_numbered_subaccount(NumberedSubaccountIdentifiers::new(
+        WorkspaceId::new(7),
+        NumberedSubaccountId::new(9),
     ));
     let core_bytes: [u8; 32] = core.into();
 
@@ -29,7 +29,7 @@ fn pad_writes_the_core_then_zeros() {
 
 #[test]
 fn non_canonical_padding_does_not_unpad() {
-    let core = encode_app_agent_account(AppAgentId::new(42));
+    let core = encode_workspace_primary_account(WorkspaceId::new(42));
     let mut bytes: [u8; 64] = AccountId64::from(core).into();
     bytes[63] = 1; // corrupt the trailing padding
     assert_eq!(AccountId64::from(bytes).to_account_id32(), None);
@@ -37,8 +37,8 @@ fn non_canonical_padding_does_not_unpad() {
 
 #[test]
 fn wide_keyless_account_classifies_through_its_core() {
-    let core = encode_named_account(NamedAccountIdentifiers::new(
-        AppAgentId::new(1),
+    let core = encode_named_subaccount(NamedSubaccountIdentifiers::new(
+        WorkspaceId::new(1),
         AccountName::new(b"hot-wallet").unwrap(),
     ));
     let wide = AccountId128::from(core);
@@ -46,15 +46,15 @@ fn wide_keyless_account_classifies_through_its_core() {
     let recovered = wide.to_account_id32().expect("canonical padding");
     assert!(is_keyless_account(&recovered));
     match decode_account_info(&recovered) {
-        BlockchainAccountInfo::Named {
-            app_agent_id,
+        BlockchainAccountInfo::NamedSubaccount {
+            workspace_id,
             account_name,
             ..
         } => {
-            assert_eq!(app_agent_id, AppAgentId::new(1));
+            assert_eq!(workspace_id, WorkspaceId::new(1));
             assert_eq!(account_name.as_str(), "hot-wallet");
         }
-        other => panic!("expected Named, got {other:?}"),
+        other => panic!("expected NamedSubaccount, got {other:?}"),
     }
 }
 
@@ -117,7 +117,7 @@ mod scale_codec {
 
     #[test]
     fn scale_round_trip_64() {
-        let wide = AccountId64::from(encode_app_agent_account(AppAgentId::new(5)));
+        let wide = AccountId64::from(encode_workspace_primary_account(WorkspaceId::new(5)));
         let encoded = wide.encode();
         assert_eq!(encoded.len(), 64);
         assert_eq!(AccountId64::decode(&mut &encoded[..]).unwrap(), wide);
@@ -126,7 +126,7 @@ mod scale_codec {
 
     #[test]
     fn scale_round_trip_128() {
-        let wide = AccountId128::from(encode_app_agent_account(AppAgentId::new(5)));
+        let wide = AccountId128::from(encode_workspace_primary_account(WorkspaceId::new(5)));
         let encoded = wide.encode();
         assert_eq!(encoded.len(), 128);
         assert_eq!(AccountId128::decode(&mut &encoded[..]).unwrap(), wide);
@@ -156,7 +156,7 @@ mod serde_codec {
 
     #[test]
     fn serde_json_round_trip() {
-        let wide = AccountId64::from(encode_app_agent_account(AppAgentId::new(9)));
+        let wide = AccountId64::from(encode_workspace_primary_account(WorkspaceId::new(9)));
         let json = serde_json::to_string(&wide).unwrap();
         // Serializes as the "0x"-prefixed hex string.
         assert_eq!(json, format!("\"{wide}\""));
@@ -169,7 +169,7 @@ mod serde_codec {
     /// (`visit_bytes`) and element by element (`visit_seq`, how bincode delivers them).
     #[test]
     fn serde_compact_round_trips_as_raw_bytes_for_both_widths() {
-        let wide64 = AccountId64::from(encode_app_agent_account(AppAgentId::new(9)));
+        let wide64 = AccountId64::from(encode_workspace_primary_account(WorkspaceId::new(9)));
         let bytes64: &'static [u8; 64] = Box::leak(Box::new(wide64.into()));
         assert_tokens(&wide64.compact(), &[Token::Bytes(bytes64)]);
         let mut seq64 = vec![Token::Seq { len: Some(64) }];
@@ -177,7 +177,7 @@ mod serde_codec {
         seq64.push(Token::SeqEnd);
         assert_de_tokens(&wide64.compact(), &seq64);
 
-        let wide128 = AccountId128::from(encode_app_agent_account(AppAgentId::new(9)));
+        let wide128 = AccountId128::from(encode_workspace_primary_account(WorkspaceId::new(9)));
         let bytes128: &'static [u8; 128] = Box::leak(Box::new(wide128.into()));
         assert_tokens(&wide128.compact(), &[Token::Bytes(bytes128)]);
         let mut seq128 = vec![Token::Seq { len: Some(128) }];

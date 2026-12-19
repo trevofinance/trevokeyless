@@ -8,34 +8,34 @@ fn account_id_from_str(account_id_str: &str) -> AccountId32 {
 }
 
 #[test]
-fn test_app_agent_account() {
-    let app_agent_id = AppAgentId::new(123);
+fn test_workspace_primary_account() {
+    let workspace_id = WorkspaceId::new(123);
     let account_id =
         account_id_from_str("7b00000001293833058fc7db52fc03f6ce344bca98bd7825ff747743f1ff63e2");
 
     // ******************************** //
 
-    let encoded_account_id = encode_app_agent_account(app_agent_id);
+    let encoded_account_id = encode_workspace_primary_account(workspace_id);
     assert_eq!(
         encoded_account_id, account_id,
-        "Couldn't encode AppAgent ID to AppAgent account."
+        "Couldn't encode Workspace ID to Primary account."
     );
 
-    let decoded_app_agent_id = decode_app_agent_account(&account_id);
+    let decoded_workspace_id = decode_workspace_primary_account(&account_id);
     assert_eq!(
-        decoded_app_agent_id.unwrap(),
-        app_agent_id,
-        "Couldn't decode AppAgent account to AppAgent ID."
+        decoded_workspace_id.unwrap(),
+        workspace_id,
+        "Couldn't decode Primary account to Workspace ID."
     );
 
     let decoded_account_info = decode_account_info(&account_id);
     assert_eq!(
         decoded_account_info,
-        BlockchainAccountInfo::AppAgent {
+        BlockchainAccountInfo::Primary {
             account_id,
-            app_agent_id
+            workspace_id
         },
-        "Couldn't decode AppAgent account to account info."
+        "Couldn't decode Primary account to account info."
     );
 
     #[cfg(feature = "ss58")]
@@ -44,51 +44,51 @@ fn test_app_agent_account() {
         assert_eq!(
             account_id.to_ss58check(),
             blockchain_account,
-            "Couldn't encode AppAgent account to SS58 address."
+            "Couldn't encode Primary account to SS58 address."
         );
         assert_eq!(
             AccountId32::from_ss58check(blockchain_account).unwrap(),
             account_id,
-            "Couldn't decode SS58 address to AppAgent account."
+            "Couldn't decode SS58 address to Primary account."
         );
     }
 }
 
 #[test]
-fn test_transactional_account() {
-    let app_agent_id = AppAgentId::new(123);
-    let transactional_account_id = TransactionalId::new(456);
+fn test_numbered_subaccount() {
+    let workspace_id = WorkspaceId::new(123);
+    let numbered_subaccount_id = NumberedSubaccountId::new(456);
     let account_id =
         account_id_from_str("7b00000002c801000033399aeb61b087f1a20a58c41ea5ff1b7bfb2fda27bfc0");
 
     // ******************************** //
 
-    let identifiers = TransactionalAccountIdentifiers::new(app_agent_id, transactional_account_id);
-    let encoded_account_id = encode_transactional_account(identifiers);
+    let identifiers = NumberedSubaccountIdentifiers::new(workspace_id, numbered_subaccount_id);
+    let encoded_account_id = encode_numbered_subaccount(identifiers);
     assert_eq!(
         encoded_account_id, account_id,
-        "Couldn't encode Transactional account ID to Transactional account."
+        "Couldn't encode numbered subaccount ID to numbered subaccount."
     );
 
-    let decoded_ids = decode_transactional_account(&account_id);
+    let decoded_ids = decode_numbered_subaccount(&account_id);
     assert_eq!(
         decoded_ids.unwrap(),
-        TransactionalAccountIdentifiers {
-            app_agent_id,
-            ta_id: transactional_account_id
+        NumberedSubaccountIdentifiers {
+            workspace_id,
+            numbered_subaccount_id
         },
-        "Couldn't decode Transactional account to Transactional ID."
+        "Couldn't decode numbered subaccount to numbered subaccount ID."
     );
 
     let decoded_account_info = decode_account_info(&account_id);
     assert_eq!(
         decoded_account_info,
-        BlockchainAccountInfo::Transactional {
+        BlockchainAccountInfo::NumberedSubaccount {
             account_id,
-            app_agent_id,
-            ta_id: transactional_account_id
+            workspace_id,
+            numbered_subaccount_id
         },
-        "Couldn't decode Transactional account to account info."
+        "Couldn't decode numbered subaccount to account info."
     );
 
     #[cfg(feature = "ss58")]
@@ -97,19 +97,19 @@ fn test_transactional_account() {
         assert_eq!(
             account_id.to_ss58check(),
             blockchain_account,
-            "Couldn't encode Transactional account to SS58 address."
+            "Couldn't encode numbered subaccount to SS58 address."
         );
         assert_eq!(
             AccountId32::from_ss58check(blockchain_account).unwrap(),
             account_id,
-            "Couldn't decode SS58 address to Transactional account."
+            "Couldn't decode SS58 address to numbered subaccount."
         );
     }
 }
 
 #[test]
-fn test_named_account() {
-    let app_agent_id = AppAgentId::new(123);
+fn test_named_subaccount() {
+    let workspace_id = WorkspaceId::new(123);
     let account_name = AccountName::new(b"example123").unwrap();
     let account_id =
         account_id_from_str("7b000000036578616d706c653132330a72315aba532de9903c05a71e7d2d0409");
@@ -117,31 +117,31 @@ fn test_named_account() {
     // ******************************** //
 
     let encoded_account_id =
-        encode_named_account(NamedAccountIdentifiers::new(app_agent_id, account_name));
+        encode_named_subaccount(NamedSubaccountIdentifiers::new(workspace_id, account_name));
     assert_eq!(
         encoded_account_id, account_id,
-        "Couldn't encode Named account ID to Named account."
+        "Couldn't encode named subaccount ID to named subaccount."
     );
 
-    let decoded_ids = decode_named_account(&account_id);
+    let decoded_ids = decode_named_subaccount(&account_id);
     assert_eq!(
         decoded_ids.unwrap(),
-        NamedAccountIdentifiers {
-            app_agent_id,
+        NamedSubaccountIdentifiers {
+            workspace_id,
             account_name
         },
-        "Couldn't decode Named account to Named ID."
+        "Couldn't decode named subaccount to NamedSubaccount ID."
     );
 
     let decoded_account_info = decode_account_info(&account_id);
     assert_eq!(
         decoded_account_info,
-        BlockchainAccountInfo::Named {
+        BlockchainAccountInfo::NamedSubaccount {
             account_id,
-            app_agent_id,
+            workspace_id,
             account_name
         },
-        "Couldn't decode Named account to account info."
+        "Couldn't decode named subaccount to account info."
     );
 
     #[cfg(feature = "ss58")]
@@ -150,82 +150,83 @@ fn test_named_account() {
         assert_eq!(
             account_id.to_ss58check(),
             blockchain_account,
-            "Couldn't encode Named account to SS58 address."
+            "Couldn't encode named subaccount to SS58 address."
         );
         assert_eq!(
             AccountId32::from_ss58check(blockchain_account).unwrap(),
             account_id,
-            "Couldn't decode SS58 address to Named account."
+            "Couldn't decode SS58 address to named subaccount."
         );
     }
 }
 
 #[test]
 fn test_boundary_values() {
-    // AppAgentId = 0
-    let account = encode_app_agent_account(AppAgentId::new(0));
+    // WorkspaceId = 0
+    let account = encode_workspace_primary_account(WorkspaceId::new(0));
     assert_eq!(
-        decode_app_agent_account(&account).unwrap(),
-        AppAgentId::new(0)
+        decode_workspace_primary_account(&account).unwrap(),
+        WorkspaceId::new(0)
     );
 
-    // AppAgentId = u32::MAX
-    let account = encode_app_agent_account(AppAgentId::new(u32::MAX));
+    // WorkspaceId = u32::MAX
+    let account = encode_workspace_primary_account(WorkspaceId::new(u32::MAX));
     assert_eq!(
-        decode_app_agent_account(&account).unwrap(),
-        AppAgentId::new(u32::MAX)
+        decode_workspace_primary_account(&account).unwrap(),
+        WorkspaceId::new(u32::MAX)
     );
 
-    // TransactionalId = 0
-    let account = encode_transactional_account(TransactionalAccountIdentifiers::new(
-        AppAgentId::new(0),
-        TransactionalId::new(0),
+    // NumberedSubaccountId = 0
+    let account = encode_numbered_subaccount(NumberedSubaccountIdentifiers::new(
+        WorkspaceId::new(0),
+        NumberedSubaccountId::new(0),
     ));
     assert_eq!(
-        decode_transactional_account(&account).unwrap(),
-        TransactionalAccountIdentifiers {
-            app_agent_id: AppAgentId::new(0),
-            ta_id: TransactionalId::new(0)
+        decode_numbered_subaccount(&account).unwrap(),
+        NumberedSubaccountIdentifiers {
+            workspace_id: WorkspaceId::new(0),
+            numbered_subaccount_id: NumberedSubaccountId::new(0)
         }
     );
 
-    // TransactionalId = u32::MAX, AppAgentId = u32::MAX
-    let account = encode_transactional_account(TransactionalAccountIdentifiers::new(
-        AppAgentId::new(u32::MAX),
-        TransactionalId::new(u32::MAX),
+    // NumberedSubaccountId = u32::MAX, WorkspaceId = u32::MAX
+    let account = encode_numbered_subaccount(NumberedSubaccountIdentifiers::new(
+        WorkspaceId::new(u32::MAX),
+        NumberedSubaccountId::new(u32::MAX),
     ));
     assert_eq!(
-        decode_transactional_account(&account).unwrap(),
-        TransactionalAccountIdentifiers {
-            app_agent_id: AppAgentId::new(u32::MAX),
-            ta_id: TransactionalId::new(u32::MAX)
+        decode_numbered_subaccount(&account).unwrap(),
+        NumberedSubaccountIdentifiers {
+            workspace_id: WorkspaceId::new(u32::MAX),
+            numbered_subaccount_id: NumberedSubaccountId::new(u32::MAX)
         }
     );
 }
 
 #[test]
-fn test_boundary_values_named() {
+fn test_boundary_values_named_subaccount() {
     let name = AccountName::new(b"0000000000").unwrap();
 
-    // AppAgentId = 0
-    let account = encode_named_account(NamedAccountIdentifiers::new(AppAgentId::new(0), name));
+    // WorkspaceId = 0
+    let account =
+        encode_named_subaccount(NamedSubaccountIdentifiers::new(WorkspaceId::new(0), name));
     assert_eq!(
-        decode_named_account(&account).unwrap(),
-        NamedAccountIdentifiers {
-            app_agent_id: AppAgentId::new(0),
+        decode_named_subaccount(&account).unwrap(),
+        NamedSubaccountIdentifiers {
+            workspace_id: WorkspaceId::new(0),
             account_name: name
         }
     );
 
-    // AppAgentId = u32::MAX
-    let account = encode_named_account(NamedAccountIdentifiers::new(
-        AppAgentId::new(u32::MAX),
+    // WorkspaceId = u32::MAX
+    let account = encode_named_subaccount(NamedSubaccountIdentifiers::new(
+        WorkspaceId::new(u32::MAX),
         name,
     ));
     assert_eq!(
-        decode_named_account(&account).unwrap(),
-        NamedAccountIdentifiers {
-            app_agent_id: AppAgentId::new(u32::MAX),
+        decode_named_subaccount(&account).unwrap(),
+        NamedSubaccountIdentifiers {
+            workspace_id: WorkspaceId::new(u32::MAX),
             account_name: name
         }
     );
@@ -233,96 +234,96 @@ fn test_boundary_values_named() {
 
 #[test]
 fn test_mismatch_of_account_type() {
-    let account_aa = encode_app_agent_account(AppAgentId::new(1));
+    let account_aa = encode_workspace_primary_account(WorkspaceId::new(1));
     assert_eq!(
-        decode_transactional_account(&account_aa).unwrap_err(),
+        decode_numbered_subaccount(&account_aa).unwrap_err(),
         KeylessDecodeError::WrongAccountType {
-            expected: AccountType::Transactional,
-            found: AccountType::AppAgent
+            expected: AccountType::NumberedSubaccount,
+            found: AccountType::Primary
         },
-        "AppAgent account can not be considered as a Transactional account"
+        "Primary account can not be considered as a numbered subaccount"
     );
     assert_eq!(
-        decode_named_account(&account_aa).unwrap_err(),
+        decode_named_subaccount(&account_aa).unwrap_err(),
         KeylessDecodeError::WrongAccountType {
-            expected: AccountType::Named,
-            found: AccountType::AppAgent
+            expected: AccountType::NamedSubaccount,
+            found: AccountType::Primary
         },
-        "AppAgent account can not be considered as a Named account"
+        "Primary account can not be considered as a named subaccount"
     );
 
-    let account_ta = encode_transactional_account(TransactionalAccountIdentifiers::new(
-        AppAgentId::new(1),
-        TransactionalId::new(0),
+    let account_ta = encode_numbered_subaccount(NumberedSubaccountIdentifiers::new(
+        WorkspaceId::new(1),
+        NumberedSubaccountId::new(0),
     ));
     assert_eq!(
-        decode_app_agent_account(&account_ta).unwrap_err(),
+        decode_workspace_primary_account(&account_ta).unwrap_err(),
         KeylessDecodeError::WrongAccountType {
-            expected: AccountType::AppAgent,
-            found: AccountType::Transactional
+            expected: AccountType::Primary,
+            found: AccountType::NumberedSubaccount
         },
-        "Transactional account can not be considered as an AppAgent account"
+        "numbered subaccount can not be considered as a Workspace primary account"
     );
     assert_eq!(
-        decode_named_account(&account_ta).unwrap_err(),
+        decode_named_subaccount(&account_ta).unwrap_err(),
         KeylessDecodeError::WrongAccountType {
-            expected: AccountType::Named,
-            found: AccountType::Transactional
+            expected: AccountType::NamedSubaccount,
+            found: AccountType::NumberedSubaccount
         },
-        "Transactional account can not be considered as a Named account"
+        "numbered subaccount can not be considered as a named subaccount"
     );
 
-    let account_named = encode_named_account(NamedAccountIdentifiers::new(
-        AppAgentId::new(1),
+    let account_named_subaccount = encode_named_subaccount(NamedSubaccountIdentifiers::new(
+        WorkspaceId::new(1),
         AccountName::new(b"test123456").unwrap(),
     ));
     assert_eq!(
-        decode_app_agent_account(&account_named).unwrap_err(),
+        decode_workspace_primary_account(&account_named_subaccount).unwrap_err(),
         KeylessDecodeError::WrongAccountType {
-            expected: AccountType::AppAgent,
-            found: AccountType::Named
+            expected: AccountType::Primary,
+            found: AccountType::NamedSubaccount
         },
-        "Named account can not be considered as an AppAgent account"
+        "named subaccount can not be considered as a Workspace primary account"
     );
     assert_eq!(
-        decode_transactional_account(&account_named).unwrap_err(),
+        decode_numbered_subaccount(&account_named_subaccount).unwrap_err(),
         KeylessDecodeError::WrongAccountType {
-            expected: AccountType::Transactional,
-            found: AccountType::Named
+            expected: AccountType::NumberedSubaccount,
+            found: AccountType::NamedSubaccount
         },
-        "Named account can not be considered as a Transactional account"
+        "named subaccount can not be considered as a numbered subaccount"
     );
 
     // A regular account is reported as Regular by all typed decoders.
     let regular = AccountId32::from([0u8; 32]);
     assert_eq!(
-        decode_app_agent_account(&regular).unwrap_err(),
+        decode_workspace_primary_account(&regular).unwrap_err(),
         KeylessDecodeError::WrongAccountType {
-            expected: AccountType::AppAgent,
+            expected: AccountType::Primary,
             found: AccountType::Regular
         },
-        "Regular account can not be considered as an AppAgent account"
+        "Regular account can not be considered as a Workspace primary account"
     );
 }
 
 #[test]
 fn test_is_keyless_account() {
     assert!(
-        is_keyless_account(&encode_app_agent_account(AppAgentId::new(1))),
-        "AppAgent account must be keyless"
+        is_keyless_account(&encode_workspace_primary_account(WorkspaceId::new(1))),
+        "Primary account must be keyless"
     );
     assert!(
-        is_keyless_account(&encode_transactional_account(
-            TransactionalAccountIdentifiers::new(AppAgentId::new(1), TransactionalId::new(2))
+        is_keyless_account(&encode_numbered_subaccount(
+            NumberedSubaccountIdentifiers::new(WorkspaceId::new(1), NumberedSubaccountId::new(2))
         )),
-        "Transactional account must be keyless"
+        "numbered subaccount must be keyless"
     );
     assert!(
-        is_keyless_account(&encode_named_account(NamedAccountIdentifiers::new(
-            AppAgentId::new(1),
+        is_keyless_account(&encode_named_subaccount(NamedSubaccountIdentifiers::new(
+            WorkspaceId::new(1),
             AccountName::new(b"test123456").unwrap()
         ))),
-        "Named account must be keyless"
+        "named subaccount must be keyless"
     );
 
     // A zeroed account has no valid keyless discriminant → Regular
@@ -332,8 +333,8 @@ fn test_is_keyless_account() {
     );
 
     // Tampered checksum → Regular.
-    // Byte 10 is in the checksum region of an AppAgent account (open part is [0..5]).
-    let mut bytes: [u8; 32] = encode_app_agent_account(AppAgentId::new(1)).into();
+    // Byte 10 is in the checksum region of a Workspace primary account (open part is [0..5]).
+    let mut bytes: [u8; 32] = encode_workspace_primary_account(WorkspaceId::new(1)).into();
     bytes[10] ^= 0xFF;
     assert!(
         !is_keyless_account(&AccountId32::from(bytes)),
@@ -346,19 +347,19 @@ fn test_tampered_checksum_falls_back_to_regular() {
     // Flip one byte in the checksum region of each account type and verify that
     // decode_account_info returns Regular (i.e. the integrity check rejects the account).
 
-    let mut bytes: [u8; 32] = encode_app_agent_account(AppAgentId::new(42)).into();
+    let mut bytes: [u8; 32] = encode_workspace_primary_account(WorkspaceId::new(42)).into();
     bytes[10] ^= 0xFF; // corrupt a checksum byte (open part is [0..5], checksum starts at [5])
     assert_eq!(
         decode_account_info(&AccountId32::from(bytes)),
         BlockchainAccountInfo::Regular {
             account_id: AccountId32::from(bytes)
         },
-        "Tampered AppAgent checksum must decode as Regular"
+        "Tampered Primary checksum must decode as Regular"
     );
 
-    let mut bytes: [u8; 32] = encode_transactional_account(TransactionalAccountIdentifiers::new(
-        AppAgentId::new(42),
-        TransactionalId::new(7),
+    let mut bytes: [u8; 32] = encode_numbered_subaccount(NumberedSubaccountIdentifiers::new(
+        WorkspaceId::new(42),
+        NumberedSubaccountId::new(7),
     ))
     .into();
     bytes[15] ^= 0xFF; // corrupt a checksum byte (open part is [0..9], checksum starts at [9])
@@ -367,11 +368,11 @@ fn test_tampered_checksum_falls_back_to_regular() {
         BlockchainAccountInfo::Regular {
             account_id: AccountId32::from(bytes)
         },
-        "Tampered Transactional checksum must decode as Regular"
+        "Tampered numbered subaccount checksum must decode as Regular"
     );
 
-    let mut bytes: [u8; 32] = encode_named_account(NamedAccountIdentifiers::new(
-        AppAgentId::new(42),
+    let mut bytes: [u8; 32] = encode_named_subaccount(NamedSubaccountIdentifiers::new(
+        WorkspaceId::new(42),
         AccountName::new(b"test123456").unwrap(),
     ))
     .into();
@@ -381,18 +382,18 @@ fn test_tampered_checksum_falls_back_to_regular() {
         BlockchainAccountInfo::Regular {
             account_id: AccountId32::from(bytes)
         },
-        "Tampered Named checksum must decode as Regular"
+        "Tampered named subaccount checksum must decode as Regular"
     );
 }
 
 #[test]
-fn test_named_decode_invalid_charset_falls_back_to_regular() {
-    // Construct a Named account with a valid checksum but name bytes that contain a character
+fn test_named_subaccount_decode_invalid_charset_falls_back_to_regular() {
+    // Construct a named subaccount with a valid checksum but name bytes that contain a character
     // outside VALID_CHARS (0x00 = null byte). This exercises the fall-through in
     // decode_account_info that returns Regular when AccountName::try_from fails.
     let mut open_part = [0u8; 15];
-    open_part[0..4].copy_from_slice(&1u32.to_le_bytes()); // AppAgentId = 1
-    open_part[4] = NAMED_ACCOUNT_IDENTIFIER;
+    open_part[0..4].copy_from_slice(&1u32.to_le_bytes()); // WorkspaceId = 1
+    open_part[4] = NAMED_SUBACCOUNT_IDENTIFIER;
     // Place a null byte at position 5 — not in the allowed charset.
     open_part[5..15].copy_from_slice(b"\x00nvalid123");
 
@@ -407,87 +408,105 @@ fn test_named_decode_invalid_charset_falls_back_to_regular() {
         BlockchainAccountInfo::Regular {
             account_id: account
         },
-        "Named account with valid checksum but invalid charset must decode as Regular"
+        "named subaccount with valid checksum but invalid charset must decode as Regular"
     );
     assert!(!is_keyless_account(&account));
 }
 
 #[test]
 fn test_blockchain_account_info_methods() {
-    let app_agent_id = AppAgentId::new(42);
-    let ta_id = TransactionalId::new(7);
+    let workspace_id = WorkspaceId::new(42);
+    let numbered_subaccount_id = NumberedSubaccountId::new(7);
     let name = AccountName::new(b"hot-wallet").unwrap();
 
-    let aa_account = encode_app_agent_account(app_agent_id);
-    let ta_account =
-        encode_transactional_account(TransactionalAccountIdentifiers::new(app_agent_id, ta_id));
-    let named_account = encode_named_account(NamedAccountIdentifiers::new(app_agent_id, name));
+    let primary = encode_workspace_primary_account(workspace_id);
+    let numbered_subaccount = encode_numbered_subaccount(NumberedSubaccountIdentifiers::new(
+        workspace_id,
+        numbered_subaccount_id,
+    ));
+    let named_subaccount =
+        encode_named_subaccount(NamedSubaccountIdentifiers::new(workspace_id, name));
     let regular_account = AccountId32::from([0u8; 32]);
 
     // account_id()
-    assert_eq!(decode_account_info(&aa_account).account_id(), aa_account);
-    assert_eq!(decode_account_info(&ta_account).account_id(), ta_account);
+    assert_eq!(decode_account_info(&primary).account_id(), primary);
     assert_eq!(
-        decode_account_info(&named_account).account_id(),
-        named_account
+        decode_account_info(&numbered_subaccount).account_id(),
+        numbered_subaccount
+    );
+    assert_eq!(
+        decode_account_info(&named_subaccount).account_id(),
+        named_subaccount
     );
     assert_eq!(
         decode_account_info(&regular_account).account_id(),
         regular_account
     );
 
-    // app_agent_id()
+    // workspace_id()
     assert_eq!(
-        decode_account_info(&aa_account).app_agent_id(),
-        Some(app_agent_id)
+        decode_account_info(&primary).workspace_id(),
+        Some(workspace_id)
     );
     assert_eq!(
-        decode_account_info(&ta_account).app_agent_id(),
-        Some(app_agent_id)
+        decode_account_info(&numbered_subaccount).workspace_id(),
+        Some(workspace_id)
     );
     assert_eq!(
-        decode_account_info(&named_account).app_agent_id(),
-        Some(app_agent_id)
+        decode_account_info(&named_subaccount).workspace_id(),
+        Some(workspace_id)
     );
-    assert_eq!(decode_account_info(&regular_account).app_agent_id(), None);
+    assert_eq!(decode_account_info(&regular_account).workspace_id(), None);
 
     // account_type()
     assert_eq!(
-        decode_account_info(&aa_account).account_type(),
-        AccountType::AppAgent
+        decode_account_info(&primary).account_type(),
+        AccountType::Primary
     );
     assert_eq!(
-        decode_account_info(&ta_account).account_type(),
-        AccountType::Transactional
+        decode_account_info(&numbered_subaccount).account_type(),
+        AccountType::NumberedSubaccount
     );
     assert_eq!(
-        decode_account_info(&named_account).account_type(),
-        AccountType::Named
+        decode_account_info(&named_subaccount).account_type(),
+        AccountType::NamedSubaccount
     );
     assert_eq!(
         decode_account_info(&regular_account).account_type(),
         AccountType::Regular
     );
 
-    // ta_id()
-    assert_eq!(decode_account_info(&ta_account).ta_id(), Some(ta_id));
-    assert_eq!(decode_account_info(&aa_account).ta_id(), None);
-    assert_eq!(decode_account_info(&named_account).ta_id(), None);
-    assert_eq!(decode_account_info(&regular_account).ta_id(), None);
+    // numbered_subaccount_id()
+    assert_eq!(
+        decode_account_info(&numbered_subaccount).numbered_subaccount_id(),
+        Some(numbered_subaccount_id)
+    );
+    assert_eq!(decode_account_info(&primary).numbered_subaccount_id(), None);
+    assert_eq!(
+        decode_account_info(&named_subaccount).numbered_subaccount_id(),
+        None
+    );
+    assert_eq!(
+        decode_account_info(&regular_account).numbered_subaccount_id(),
+        None
+    );
 
     // account_name()
     assert_eq!(
-        decode_account_info(&named_account).account_name(),
+        decode_account_info(&named_subaccount).account_name(),
         Some(name)
     );
-    assert_eq!(decode_account_info(&aa_account).account_name(), None);
-    assert_eq!(decode_account_info(&ta_account).account_name(), None);
+    assert_eq!(decode_account_info(&primary).account_name(), None);
+    assert_eq!(
+        decode_account_info(&numbered_subaccount).account_name(),
+        None
+    );
     assert_eq!(decode_account_info(&regular_account).account_name(), None);
 
     // is_keyless_account()
-    assert!(decode_account_info(&aa_account).is_keyless_account());
-    assert!(decode_account_info(&ta_account).is_keyless_account());
-    assert!(decode_account_info(&named_account).is_keyless_account());
+    assert!(decode_account_info(&primary).is_keyless_account());
+    assert!(decode_account_info(&numbered_subaccount).is_keyless_account());
+    assert!(decode_account_info(&named_subaccount).is_keyless_account());
     assert!(!decode_account_info(&regular_account).is_keyless_account());
 }
 

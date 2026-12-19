@@ -41,56 +41,56 @@ fn encode_account<const N: usize>(open_part: &[u8; N]) -> AccountId32 {
     AccountId32::from(account_bytes)
 }
 
-/// Derives the root keyless account for the given App Agent.
+/// Derives the Workspace primary account from the Workspace ID alone.
 ///
 /// Byte layout of the 32-byte result:
 /// ```text
-/// [0..=3]  AppAgentId (little-endian u32)
-/// [4]      Account type identifier = APP_AGENT_ACCOUNT_IDENTIFIER (1)
+/// [0..=3]  WorkspaceId (little-endian u32)
+/// [4]      Account type identifier = WORKSPACE_PRIMARY_ACCOUNT_IDENTIFIER (1)
 /// [5..=31] blake2_256(open_part)[5..=31]  — checksum
 /// ```
 #[must_use]
-pub fn encode_app_agent_account(app_agent_id: AppAgentId) -> AccountId32 {
+pub fn encode_workspace_primary_account(workspace_id: WorkspaceId) -> AccountId32 {
     let mut open_part: [u8; 5] = [0u8; 5];
-    open_part[0..4].copy_from_slice(&app_agent_id.to_le_bytes());
-    open_part[4] = APP_AGENT_ACCOUNT_IDENTIFIER;
+    open_part[0..4].copy_from_slice(&workspace_id.to_le_bytes());
+    open_part[4] = WORKSPACE_PRIMARY_ACCOUNT_IDENTIFIER;
 
     encode_account(&open_part)
 }
 
-/// Derives the transactional keyless account for the given App Agent and transactional ID.
+/// Derives a numbered subaccount from the Workspace ID and subaccount number.
 ///
 /// Byte layout of the 32-byte result:
 /// ```text
-/// [0..=3]  AppAgentId (little-endian u32)
-/// [4]      Account type identifier = TRANSACTIONAL_ACCOUNT_IDENTIFIER (2)
-/// [5..=8]  TransactionalId (little-endian u32)
+/// [0..=3]  WorkspaceId (little-endian u32)
+/// [4]      Account type identifier = NUMBERED_SUBACCOUNT_IDENTIFIER (2)
+/// [5..=8]  NumberedSubaccountId (little-endian u32)
 /// [9..=31] blake2_256(open_part)[9..=31]  — checksum
 /// ```
 #[must_use]
-pub fn encode_transactional_account(identifiers: TransactionalAccountIdentifiers) -> AccountId32 {
+pub fn encode_numbered_subaccount(identifiers: NumberedSubaccountIdentifiers) -> AccountId32 {
     let mut open_part: [u8; 9] = [0u8; 9];
-    open_part[0..4].copy_from_slice(&identifiers.app_agent_id.to_le_bytes());
-    open_part[4] = TRANSACTIONAL_ACCOUNT_IDENTIFIER;
-    open_part[5..9].copy_from_slice(&identifiers.ta_id.to_le_bytes());
+    open_part[0..4].copy_from_slice(&identifiers.workspace_id.to_le_bytes());
+    open_part[4] = NUMBERED_SUBACCOUNT_IDENTIFIER;
+    open_part[5..9].copy_from_slice(&identifiers.numbered_subaccount_id.to_le_bytes());
 
     encode_account(&open_part)
 }
 
-/// Derives the named keyless account for the given App Agent and account name.
+/// Derives a named subaccount from the Workspace ID and account name.
 ///
 /// Byte layout of the 32-byte result:
 /// ```text
-/// [0..=3]   AppAgentId (little-endian u32)
-/// [4]       Account type identifier = NAMED_ACCOUNT_IDENTIFIER (3)
+/// [0..=3]   WorkspaceId (little-endian u32)
+/// [4]       Account type identifier = NAMED_SUBACCOUNT_IDENTIFIER (3)
 /// [5..=14]  AccountName (10 bytes, restricted charset: 0-9 a-z A-Z - #)
 /// [15..=31] blake2_256(open_part)[15..=31]  — checksum
 /// ```
 #[must_use]
-pub fn encode_named_account(identifiers: NamedAccountIdentifiers) -> AccountId32 {
+pub fn encode_named_subaccount(identifiers: NamedSubaccountIdentifiers) -> AccountId32 {
     let mut open_part: [u8; 15] = [0u8; 15];
-    open_part[0..4].copy_from_slice(&identifiers.app_agent_id.to_le_bytes());
-    open_part[4] = NAMED_ACCOUNT_IDENTIFIER;
+    open_part[0..4].copy_from_slice(&identifiers.workspace_id.to_le_bytes());
+    open_part[4] = NAMED_SUBACCOUNT_IDENTIFIER;
     open_part[5..15].copy_from_slice(identifiers.account_name.as_bytes());
 
     encode_account(&open_part)
@@ -132,7 +132,7 @@ fn le_u32_at<const OFFSET: usize>(bytes: &[u8; 32]) -> u32 {
 /// Any account whose byte `[4]` is not a known discriminant, or whose checksum does not
 /// match, is returned as [`BlockchainAccountInfo::Regular`].
 ///
-/// For Named accounts the name bytes must additionally pass charset validation
+/// For named subaccounts the name bytes must additionally pass charset validation
 /// (`0-9 a-z A-Z - #`). Anyone can construct an account carrying a valid checksum over
 /// out-of-charset name bytes (no private key is needed); such an account is classified as
 /// [`BlockchainAccountInfo::Regular`].
@@ -142,27 +142,27 @@ pub fn decode_account_info(account: &AccountId32) -> BlockchainAccountInfo {
 
     let type_identifier: u8 = account_bytes[4];
     match type_identifier {
-        APP_AGENT_ACCOUNT_IDENTIFIER if open_part_valid::<5>(account_bytes) => {
-            BlockchainAccountInfo::AppAgent {
+        WORKSPACE_PRIMARY_ACCOUNT_IDENTIFIER if open_part_valid::<5>(account_bytes) => {
+            BlockchainAccountInfo::Primary {
                 account_id: *account,
-                app_agent_id: AppAgentId::new(le_u32_at::<0>(account_bytes)),
+                workspace_id: WorkspaceId::new(le_u32_at::<0>(account_bytes)),
             }
         }
-        TRANSACTIONAL_ACCOUNT_IDENTIFIER if open_part_valid::<9>(account_bytes) => {
-            BlockchainAccountInfo::Transactional {
+        NUMBERED_SUBACCOUNT_IDENTIFIER if open_part_valid::<9>(account_bytes) => {
+            BlockchainAccountInfo::NumberedSubaccount {
                 account_id: *account,
-                app_agent_id: AppAgentId::new(le_u32_at::<0>(account_bytes)),
-                ta_id: TransactionalId::new(le_u32_at::<5>(account_bytes)),
+                workspace_id: WorkspaceId::new(le_u32_at::<0>(account_bytes)),
+                numbered_subaccount_id: NumberedSubaccountId::new(le_u32_at::<5>(account_bytes)),
             }
         }
-        NAMED_ACCOUNT_IDENTIFIER if open_part_valid::<15>(account_bytes) => {
+        NAMED_SUBACCOUNT_IDENTIFIER if open_part_valid::<15>(account_bytes) => {
             // The name bytes must pass charset validation. If they don't (e.g. a crafted
             // account with a valid checksum over out-of-charset name bytes), fall back to
             // Regular rather than panic.
             match AccountName::try_from(&account_bytes[5..15]) {
-                Ok(account_name) => BlockchainAccountInfo::Named {
+                Ok(account_name) => BlockchainAccountInfo::NamedSubaccount {
                     account_id: *account,
-                    app_agent_id: AppAgentId::new(le_u32_at::<0>(account_bytes)),
+                    workspace_id: WorkspaceId::new(le_u32_at::<0>(account_bytes)),
                     account_name,
                 },
                 Err(_) => BlockchainAccountInfo::Regular {
@@ -176,7 +176,7 @@ pub fn decode_account_info(account: &AccountId32) -> BlockchainAccountInfo {
     }
 }
 
-/// Decodes the provided keyless account and retrieves the corresponding `AppAgentId`.
+/// Decodes the provided keyless account and retrieves the corresponding `WorkspaceId`.
 ///
 /// # Arguments
 ///
@@ -184,20 +184,22 @@ pub fn decode_account_info(account: &AccountId32) -> BlockchainAccountInfo {
 ///
 /// # Returns
 ///
-/// Returns `Ok(AppAgentId)` if the account passes the App Agent checksum verification, or
-/// `Err(KeylessDecodeError::WrongAccountType { expected: AppAgent, found })` carrying the
+/// Returns `Ok(WorkspaceId)` if the account passes the Workspace primary checksum verification, or
+/// `Err(KeylessDecodeError::WrongAccountType { expected: Primary, found })` carrying the
 /// account's actual classification otherwise.
-pub fn decode_app_agent_account(account: &AccountId32) -> Result<AppAgentId, KeylessDecodeError> {
+pub fn decode_workspace_primary_account(
+    account: &AccountId32,
+) -> Result<WorkspaceId, KeylessDecodeError> {
     match decode_account_info(account) {
-        BlockchainAccountInfo::AppAgent { app_agent_id, .. } => Ok(app_agent_id),
+        BlockchainAccountInfo::Primary { workspace_id, .. } => Ok(workspace_id),
         other => Err(KeylessDecodeError::WrongAccountType {
-            expected: AccountType::AppAgent,
+            expected: AccountType::Primary,
             found: other.account_type(),
         }),
     }
 }
 
-/// Decodes the provided keyless account and retrieves the `AppAgentId` and `TransactionalId`.
+/// Decodes the provided keyless account and retrieves the `WorkspaceId` and `NumberedSubaccountId`.
 ///
 /// # Arguments
 ///
@@ -205,30 +207,30 @@ pub fn decode_app_agent_account(account: &AccountId32) -> Result<AppAgentId, Key
 ///
 /// # Returns
 ///
-/// Returns `Ok(TransactionalAccountIdentifiers { app_agent_id, ta_id })` if the account passes the
-/// Transactional checksum verification, or
-/// `Err(KeylessDecodeError::WrongAccountType { expected: Transactional, found })` carrying the
+/// Returns `Ok(NumberedSubaccountIdentifiers { workspace_id, numbered_subaccount_id })` if the account passes the
+/// numbered subaccount checksum verification, or
+/// `Err(KeylessDecodeError::WrongAccountType { expected: NumberedSubaccount, found })` carrying the
 /// account's actual classification otherwise.
-pub fn decode_transactional_account(
+pub fn decode_numbered_subaccount(
     account: &AccountId32,
-) -> Result<TransactionalAccountIdentifiers, KeylessDecodeError> {
+) -> Result<NumberedSubaccountIdentifiers, KeylessDecodeError> {
     match decode_account_info(account) {
-        BlockchainAccountInfo::Transactional {
-            app_agent_id,
-            ta_id,
+        BlockchainAccountInfo::NumberedSubaccount {
+            workspace_id,
+            numbered_subaccount_id,
             ..
-        } => Ok(TransactionalAccountIdentifiers {
-            app_agent_id,
-            ta_id,
+        } => Ok(NumberedSubaccountIdentifiers {
+            workspace_id,
+            numbered_subaccount_id,
         }),
         other => Err(KeylessDecodeError::WrongAccountType {
-            expected: AccountType::Transactional,
+            expected: AccountType::NumberedSubaccount,
             found: other.account_type(),
         }),
     }
 }
 
-/// Decodes the provided keyless account and retrieves the `AppAgentId` and `AccountName`.
+/// Decodes the provided keyless account and retrieves the `WorkspaceId` and `AccountName`.
 ///
 /// # Arguments
 ///
@@ -236,32 +238,31 @@ pub fn decode_transactional_account(
 ///
 /// # Returns
 ///
-/// Returns `Ok(NamedAccountIdentifiers { app_agent_id, account_name })` if the account passes the
-/// Named checksum verification, or
-/// `Err(KeylessDecodeError::WrongAccountType { expected: Named, found })` carrying the
+/// Returns `Ok(NamedSubaccountIdentifiers { workspace_id, account_name })` if the account passes the
+/// named subaccount checksum verification, or
+/// `Err(KeylessDecodeError::WrongAccountType { expected: NamedSubaccount, found })` carrying the
 /// account's actual classification otherwise.
-pub fn decode_named_account(
+pub fn decode_named_subaccount(
     account: &AccountId32,
-) -> Result<NamedAccountIdentifiers, KeylessDecodeError> {
+) -> Result<NamedSubaccountIdentifiers, KeylessDecodeError> {
     match decode_account_info(account) {
-        BlockchainAccountInfo::Named {
-            app_agent_id,
+        BlockchainAccountInfo::NamedSubaccount {
+            workspace_id,
             account_name,
             ..
-        } => Ok(NamedAccountIdentifiers {
-            app_agent_id,
+        } => Ok(NamedSubaccountIdentifiers {
+            workspace_id,
             account_name,
         }),
         other => Err(KeylessDecodeError::WrongAccountType {
-            expected: AccountType::Named,
+            expected: AccountType::NamedSubaccount,
             found: other.account_type(),
         }),
     }
 }
 
-/// Returns `true` if the account passes the keyless checksum verification (App Agent,
-/// Transactional, or Named). Returns `false` for accounts whose checksum does not match, whose
-/// type discriminant is unknown, or whose Named name bytes fail charset validation despite a
+/// Returns `true` if the account passes the keyless checksum verification for its keyless account type. Returns `false` for accounts whose checksum does not match, whose
+/// type discriminant is unknown, or whose named subaccount name bytes fail charset validation despite a
 /// valid checksum. Internally performs up to one full Blake2b-256 hash computation (none when
 /// byte `[4]` is not a known type discriminant).
 #[must_use]

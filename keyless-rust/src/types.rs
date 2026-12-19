@@ -59,17 +59,17 @@ macro_rules! identifier_type {
 }
 
 identifier_type!(
-    /// Numeric identifier of an App Agent (`u32`, little-endian in keyless account bytes
+    /// Numeric identifier of a Workspace (`u32`, little-endian in keyless account bytes
     /// `[0..=3]`). A distinct type prevents accidental transposition with a
-    /// [`TransactionalId`].
-    AppAgentId
+    /// [`NumberedSubaccountId`].
+    WorkspaceId
 );
 
 identifier_type!(
-    /// Numeric identifier of a Transactional sub-account (`u32`, little-endian in keyless
+    /// Numeric identifier of a numbered subaccount (`u32`, little-endian in keyless
     /// account bytes `[5..=8]`). A distinct type prevents accidental transposition with an
-    /// [`AppAgentId`].
-    TransactionalId
+    /// [`WorkspaceId`].
+    NumberedSubaccountId
 );
 
 /// The length in bytes of an [`AccountId32`] — the width of every on-chain account
@@ -79,19 +79,19 @@ identifier_type!(
 pub const ACCOUNT_ID_LENGTH: usize = 32;
 
 /// The length in bytes of an [`AccountName`] — the fixed width of the name embedded in a
-/// Named keyless account.
+/// named subaccount.
 ///
 /// The name is validated (and stored) as raw bytes; every allowed character is one-byte
 /// ASCII, so this is equivalently the number of allowed characters. The counterpart of the
 /// Python and TypeScript `ACCOUNT_NAME_LENGTH` constants.
 pub const ACCOUNT_NAME_LENGTH: usize = 10;
 
-/// Byte `[4]` discriminant for an App Agent root keyless account.
-pub const APP_AGENT_ACCOUNT_IDENTIFIER: u8 = 1;
-/// Byte `[4]` discriminant for a Transactional keyless account.
-pub const TRANSACTIONAL_ACCOUNT_IDENTIFIER: u8 = 2;
-/// Byte `[4]` discriminant for a Named keyless account.
-pub const NAMED_ACCOUNT_IDENTIFIER: u8 = 3;
+/// Byte `[4]` discriminant for a Workspace primary account.
+pub const WORKSPACE_PRIMARY_ACCOUNT_IDENTIFIER: u8 = 1;
+/// Byte `[4]` discriminant for a numbered subaccount.
+pub const NUMBERED_SUBACCOUNT_IDENTIFIER: u8 = 2;
+/// Byte `[4]` discriminant for a named subaccount.
+pub const NAMED_SUBACCOUNT_IDENTIFIER: u8 = 3;
 
 /// Error returned when converting a byte slice of the wrong length into an [`AccountId32`].
 ///
@@ -291,10 +291,10 @@ impl TryFrom<&str> for AccountId32 {
     }
 }
 
-/// A fixed 10-byte account name used to identify Named keyless accounts.
+/// A fixed 10-byte account name used to identify named subaccounts.
 ///
 /// Only the characters `0-9`, `a-z`, `A-Z`, `-`, and `#` (64 characters total) are allowed.
-/// The name is stored verbatim in bytes [5..=14] of the Named account's open part.
+/// The name is stored verbatim in bytes [5..=14] of the named subaccount's open part.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 #[cfg_attr(feature = "scale", derive(Encode, TypeInfo, MaxEncodedLen))]
 pub struct AccountName([u8; 10]);
@@ -330,7 +330,7 @@ impl AccountName {
     /// contains characters outside the allowed set (`0-9 a-z A-Z - #`). The length is
     /// checked first, so a non-ASCII input is judged by its UTF-8 *byte* length — the rule
     /// the Python and TypeScript implementations reproduce, pinned per name by the
-    /// `named_invalid_encode` conformance group.
+    /// `named_subaccount_invalid_encode` conformance group.
     pub fn new(input: &[u8]) -> Result<Self, AccountNameError> {
         if input.len() != ACCOUNT_NAME_LENGTH {
             return Err(AccountNameError::InvalidLength);
@@ -490,7 +490,7 @@ impl core::error::Error for AccountNameError {}
 /// then the charset — so a rejected non-ASCII name yields the same failure *kind*
 /// everywhere: `"café12345"` (9 characters, 10 bytes) is an `InvalidCharacter`, while
 /// `"héllo12345"` (10 characters, 11 bytes) is an `InvalidLength`. Each vector of the
-/// `named_invalid_encode` conformance group pins the kind (`error_kind`), so the
+/// `named_subaccount_invalid_encode` conformance group pins the kind (`error_kind`), so the
 /// classification cannot drift between the implementations.
 impl core::fmt::Display for AccountNameError {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
@@ -505,8 +505,8 @@ impl core::fmt::Display for AccountNameError {
 /// [`decode_account_info`](crate::decode_account_info).
 ///
 /// This is the Rust counterpart of the `AccountType` enum of the Python and TypeScript
-/// trevokeyless libraries; the variant order (Regular = 0, AppAgent = 1, Transactional = 2,
-/// Named = 3) matches their numeric values, so the keyless variants coincide with the type
+/// trevokeyless libraries; the variant order (Regular = 0, Primary = 1, NumberedSubaccount = 2,
+/// NamedSubaccount = 3) matches their numeric values, so the keyless variants coincide with the type
 /// discriminant stored at byte `[4]` of a keyless account.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 #[cfg_attr(
@@ -516,27 +516,27 @@ impl core::fmt::Display for AccountNameError {
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[repr(u8)]
 pub enum AccountType {
-    /// A regular account: no keyless identifiers are embedded in its bytes.
+    /// A regular account whose bytes match no recognized keyless encoding.
     #[cfg_attr(feature = "scale", codec(index = 0))]
     Regular = 0,
-    /// The root keyless account of an App Agent.
+    /// The Workspace primary account derived from the Workspace ID alone.
     #[cfg_attr(feature = "scale", codec(index = 1))]
-    AppAgent = 1,
-    /// A transactional keyless sub-account of an App Agent.
+    Primary = 1,
+    /// A numbered subaccount of a Workspace.
     #[cfg_attr(feature = "scale", codec(index = 2))]
-    Transactional = 2,
-    /// A named keyless sub-account of an App Agent.
+    NumberedSubaccount = 2,
+    /// A named subaccount of a Workspace.
     #[cfg_attr(feature = "scale", codec(index = 3))]
-    Named = 3,
+    NamedSubaccount = 3,
 }
 
 impl core::fmt::Display for AccountType {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         f.write_str(match self {
             Self::Regular => "Regular",
-            Self::AppAgent => "AppAgent",
-            Self::Transactional => "Transactional",
-            Self::Named => "Named",
+            Self::Primary => "Primary",
+            Self::NumberedSubaccount => "NumberedSubaccount",
+            Self::NamedSubaccount => "NamedSubaccount",
         })
     }
 }
@@ -566,7 +566,7 @@ impl core::fmt::Display for InvalidAccountType {
 /// Checked conversion from the numeric account-type value — the inverse of `AccountType as
 /// u8`.
 ///
-/// The values (`Regular = 0`, `AppAgent = 1`, `Transactional = 2`, `Named = 3`) are a
+/// The values (`Regular = 0`, `Primary = 1`, `NumberedSubaccount = 2`, `NamedSubaccount = 3`) are a
 /// cross-language contract, and for the keyless variants they equal the discriminant stored
 /// at byte `[4]` of the account id. Python's `AccountType(value)` (an `IntEnum` call) is the
 /// same value→member lookup; TypeScript needs none, its `AccountType` values being the plain
@@ -578,9 +578,9 @@ impl TryFrom<u8> for AccountType {
     fn try_from(value: u8) -> Result<Self, Self::Error> {
         match value {
             0 => Ok(Self::Regular),
-            1 => Ok(Self::AppAgent),
-            2 => Ok(Self::Transactional),
-            3 => Ok(Self::Named),
+            1 => Ok(Self::Primary),
+            2 => Ok(Self::NumberedSubaccount),
+            3 => Ok(Self::NamedSubaccount),
             value => Err(InvalidAccountType { value }),
         }
     }
@@ -606,8 +606,8 @@ pub enum KeylessDecodeError {
     /// The account does not decode as the keyless type the called decoder expects.
     #[cfg_attr(feature = "scale", codec(index = 0))]
     WrongAccountType {
-        /// The keyless type the called decoder is for (`AppAgent`, `Transactional`, or
-        /// `Named`).
+        /// The keyless type the called decoder is for (`Primary`, `NumberedSubaccount`, or
+        /// `NamedSubaccount`).
         expected: AccountType,
         /// The actual classification of the account.
         found: AccountType,
@@ -621,19 +621,19 @@ impl core::fmt::Display for KeylessDecodeError {
         let Self::WrongAccountType { expected, found } = self;
         let expected_phrase = match expected {
             AccountType::Regular => "a Regular account",
-            AccountType::AppAgent => "an App Agent root account",
-            AccountType::Transactional => "a Transactional account",
-            AccountType::Named => "a Named account",
+            AccountType::Primary => "a Workspace primary account",
+            AccountType::NumberedSubaccount => "a numbered subaccount",
+            AccountType::NamedSubaccount => "a named subaccount",
         };
         write!(f, "Account is not {expected_phrase} (found: {found})")
     }
 }
 
-/// The identifiers that define a Transactional keyless account.
+/// The identifiers that define a numbered subaccount.
 ///
-/// Passed to [`encode_transactional_account`](crate::encode_transactional_account) and returned
-/// by [`decode_transactional_account`](crate::decode_transactional_account). A named struct plus
-/// distinct identifier newtypes prevents the App Agent and Transactional IDs from being silently
+/// Passed to [`encode_numbered_subaccount`](crate::encode_numbered_subaccount) and returned
+/// by [`decode_numbered_subaccount`](crate::decode_numbered_subaccount). A named struct plus
+/// distinct identifier newtypes prevents the Workspace and numbered subaccount IDs from being silently
 /// transposed. Mirrors the object-shaped TypeScript encoder input and the keyword-only Python
 /// encoder arguments.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
@@ -642,27 +642,30 @@ impl core::fmt::Display for KeylessDecodeError {
     derive(Encode, Decode, DecodeWithMemTracking, TypeInfo, MaxEncodedLen)
 )]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-pub struct TransactionalAccountIdentifiers {
-    /// The App Agent that controls the account.
-    pub app_agent_id: AppAgentId,
-    /// The transactional sub-account id.
-    pub ta_id: TransactionalId,
+pub struct NumberedSubaccountIdentifiers {
+    /// The Workspace ID embedded in the account.
+    pub workspace_id: WorkspaceId,
+    /// The numbered subaccount id.
+    pub numbered_subaccount_id: NumberedSubaccountId,
 }
 
-impl TransactionalAccountIdentifiers {
-    /// Creates the identifiers that define a Transactional keyless account.
-    pub const fn new(app_agent_id: AppAgentId, ta_id: TransactionalId) -> Self {
+impl NumberedSubaccountIdentifiers {
+    /// Creates the identifiers that define a numbered subaccount.
+    pub const fn new(
+        workspace_id: WorkspaceId,
+        numbered_subaccount_id: NumberedSubaccountId,
+    ) -> Self {
         Self {
-            app_agent_id,
-            ta_id,
+            workspace_id,
+            numbered_subaccount_id,
         }
     }
 }
 
-/// The identifiers that define a Named keyless account.
+/// The identifiers that define a named subaccount.
 ///
-/// Passed to [`encode_named_account`](crate::encode_named_account) and returned by
-/// [`decode_named_account`](crate::decode_named_account). The object shape prevents positional
+/// Passed to [`encode_named_subaccount`](crate::encode_named_subaccount) and returned by
+/// [`decode_named_subaccount`](crate::decode_named_subaccount). The object shape prevents positional
 /// confusion and mirrors the TypeScript and Python encoder APIs.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 #[cfg_attr(
@@ -670,18 +673,18 @@ impl TransactionalAccountIdentifiers {
     derive(Encode, Decode, DecodeWithMemTracking, TypeInfo, MaxEncodedLen)
 )]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-pub struct NamedAccountIdentifiers {
-    /// The App Agent that controls the account.
-    pub app_agent_id: AppAgentId,
+pub struct NamedSubaccountIdentifiers {
+    /// The Workspace ID embedded in the account.
+    pub workspace_id: WorkspaceId,
     /// The name embedded in the account bytes.
     pub account_name: AccountName,
 }
 
-impl NamedAccountIdentifiers {
-    /// Creates the identifiers that define a Named keyless account.
-    pub const fn new(app_agent_id: AppAgentId, account_name: AccountName) -> Self {
+impl NamedSubaccountIdentifiers {
+    /// Creates the identifiers that define a named subaccount.
+    pub const fn new(workspace_id: WorkspaceId, account_name: AccountName) -> Self {
         Self {
-            app_agent_id,
+            workspace_id,
             account_name,
         }
     }
@@ -714,7 +717,7 @@ impl NamedAccountIdentifiers {
 /// # Cross-language note (serde)
 ///
 /// The serde representation is the externally tagged Rust enum, e.g.
-/// `{"Named":{"account_id":"ttow…","app_agent_id":123,"account_name":"example123"}}`.
+/// `{"NamedSubaccount":{"account_id":"ttow…","workspace_id":123,"account_name":"example123"}}`.
 /// This shape differs from the flat info objects returned by the Python and TypeScript
 /// trevokeyless libraries; only SS58 address strings and raw account-id bytes are
 /// cross-language interchange formats.
@@ -732,34 +735,32 @@ pub enum BlockchainAccountInfo {
         /// The 32-byte account id.
         account_id: AccountId32,
     },
-    /// The root keyless account of an App Agent. No private key is known; the App Agent
-    /// acts on its behalf via App Transactions.
+    /// The Workspace primary account derived from the Workspace ID alone.
     #[non_exhaustive]
-    AppAgent {
+    Primary {
         /// The 32-byte account id.
         account_id: AccountId32,
-        /// The App Agent that controls the account.
-        app_agent_id: AppAgentId,
+        /// The Workspace ID embedded in the account.
+        workspace_id: WorkspaceId,
     },
-    /// A transactional sub-account of an App Agent. Controlled exclusively by the App Agent
-    /// identified by `app_agent_id`.
+    /// A numbered subaccount identified within a Workspace by a u32 number.
     #[non_exhaustive]
-    Transactional {
+    NumberedSubaccount {
         /// The 32-byte account id.
         account_id: AccountId32,
-        /// The App Agent that controls the account.
-        app_agent_id: AppAgentId,
-        /// The transactional sub-account id.
-        ta_id: TransactionalId,
+        /// The Workspace ID embedded in the account.
+        workspace_id: WorkspaceId,
+        /// The numbered subaccount id.
+        numbered_subaccount_id: NumberedSubaccountId,
     },
-    /// A named sub-account of an App Agent. The `account_name` is embedded verbatim in the
+    /// A named subaccount of a Workspace. The `account_name` is embedded verbatim in the
     /// account bytes.
     #[non_exhaustive]
-    Named {
+    NamedSubaccount {
         /// The 32-byte account id.
         account_id: AccountId32,
-        /// The App Agent that controls the account.
-        app_agent_id: AppAgentId,
+        /// The Workspace ID embedded in the account.
+        workspace_id: WorkspaceId,
         /// The name embedded in the account bytes.
         account_name: AccountName,
     },
@@ -771,20 +772,20 @@ impl BlockchainAccountInfo {
     pub fn account_id(&self) -> AccountId32 {
         match self {
             Self::Regular { account_id }
-            | Self::AppAgent { account_id, .. }
-            | Self::Transactional { account_id, .. }
-            | Self::Named { account_id, .. } => *account_id,
+            | Self::Primary { account_id, .. }
+            | Self::NumberedSubaccount { account_id, .. }
+            | Self::NamedSubaccount { account_id, .. } => *account_id,
         }
     }
 
-    /// Returns the `AppAgentId` if this is a keyless account, or `None` for `Regular`.
+    /// Returns the `WorkspaceId` if this is a keyless account, or `None` for `Regular`.
     #[must_use]
-    pub fn app_agent_id(&self) -> Option<AppAgentId> {
+    pub fn workspace_id(&self) -> Option<WorkspaceId> {
         match self {
             Self::Regular { .. } => None,
-            Self::AppAgent { app_agent_id, .. }
-            | Self::Transactional { app_agent_id, .. }
-            | Self::Named { app_agent_id, .. } => Some(*app_agent_id),
+            Self::Primary { workspace_id, .. }
+            | Self::NumberedSubaccount { workspace_id, .. }
+            | Self::NamedSubaccount { workspace_id, .. } => Some(*workspace_id),
         }
     }
 
@@ -793,31 +794,34 @@ impl BlockchainAccountInfo {
     pub fn account_type(&self) -> AccountType {
         match self {
             Self::Regular { .. } => AccountType::Regular,
-            Self::AppAgent { .. } => AccountType::AppAgent,
-            Self::Transactional { .. } => AccountType::Transactional,
-            Self::Named { .. } => AccountType::Named,
+            Self::Primary { .. } => AccountType::Primary,
+            Self::NumberedSubaccount { .. } => AccountType::NumberedSubaccount,
+            Self::NamedSubaccount { .. } => AccountType::NamedSubaccount,
         }
     }
 
-    /// Returns the `TransactionalId` if this is a Transactional account, or `None` otherwise.
+    /// Returns the `NumberedSubaccountId` if this is a numbered subaccount, or `None` otherwise.
     #[must_use]
-    pub fn ta_id(&self) -> Option<TransactionalId> {
+    pub fn numbered_subaccount_id(&self) -> Option<NumberedSubaccountId> {
         match self {
-            Self::Transactional { ta_id, .. } => Some(*ta_id),
+            Self::NumberedSubaccount {
+                numbered_subaccount_id,
+                ..
+            } => Some(*numbered_subaccount_id),
             _ => None,
         }
     }
 
-    /// Returns the [`AccountName`] if this is a Named account, or `None` otherwise.
+    /// Returns the [`AccountName`] if this is a named subaccount, or `None` otherwise.
     #[must_use]
     pub fn account_name(&self) -> Option<AccountName> {
         match self {
-            Self::Named { account_name, .. } => Some(*account_name),
+            Self::NamedSubaccount { account_name, .. } => Some(*account_name),
             _ => None,
         }
     }
 
-    /// Returns `true` if this is a keyless account (App Agent, Transactional, or Named).
+    /// Returns `true` if this is a keyless account (Workspace, NumberedSubaccount, or NamedSubaccount).
     #[must_use]
     pub fn is_keyless_account(&self) -> bool {
         !matches!(self, Self::Regular { .. })
@@ -905,8 +909,8 @@ impl serde::Serialize for BlockchainAccountInfo {
 
 /// Validating deserializer: after deserializing via the derived representation, the value is
 /// checked for internal consistency — re-classifying `account_id` must reproduce the
-/// deserialized value exactly. Inconsistent input (e.g. an `AppAgent` claim over an account id
-/// that does not embed that `app_agent_id`, or a `Regular` claim over a keyless account) is
+/// deserialized value exactly. Inconsistent input (e.g. an `Primary` claim over an account id
+/// that does not embed that `workspace_id`, or a `Regular` claim over a keyless account) is
 /// rejected.
 #[cfg(feature = "serde")]
 #[cfg_attr(docsrs, doc(cfg(feature = "serde")))]

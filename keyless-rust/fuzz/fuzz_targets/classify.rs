@@ -28,9 +28,9 @@ fn typed_decode_type(
     decode_as: AccountType,
 ) -> Result<AccountType, AccountType> {
     let error = match decode_as {
-        AccountType::AppAgent => decode_app_agent_account(account).err(),
-        AccountType::Transactional => decode_transactional_account(account).err(),
-        AccountType::Named => decode_named_account(account).err(),
+        AccountType::Primary => decode_workspace_primary_account(account).err(),
+        AccountType::NumberedSubaccount => decode_numbered_subaccount(account).err(),
+        AccountType::NamedSubaccount => decode_named_subaccount(account).err(),
         AccountType::Regular => unreachable!("there is no Regular decoder"),
     };
     match error {
@@ -49,9 +49,9 @@ fn typed_decode_type(
 /// `account` with `found == actual`.
 fn assert_other_decoders_reject(account: &AccountId32, actual: AccountType) {
     for decode_as in [
-        AccountType::AppAgent,
-        AccountType::Transactional,
-        AccountType::Named,
+        AccountType::Primary,
+        AccountType::NumberedSubaccount,
+        AccountType::NamedSubaccount,
     ] {
         if decode_as == actual {
             continue;
@@ -98,27 +98,28 @@ fuzz_target!(|data: &[u8]| {
             assert_other_decoders_reject(&account, AccountType::Regular);
             return;
         }
-        BlockchainAccountInfo::AppAgent { app_agent_id, .. } => {
-            assert_eq!(encode_app_agent_account(app_agent_id), account);
-            assert_eq!(decode_app_agent_account(&account), Ok(app_agent_id));
+        BlockchainAccountInfo::Primary { workspace_id, .. } => {
+            assert_eq!(encode_workspace_primary_account(workspace_id), account);
+            assert_eq!(decode_workspace_primary_account(&account), Ok(workspace_id));
         }
-        BlockchainAccountInfo::Transactional {
-            app_agent_id,
-            ta_id,
+        BlockchainAccountInfo::NumberedSubaccount {
+            workspace_id,
+            numbered_subaccount_id,
             ..
         } => {
-            let identifiers = TransactionalAccountIdentifiers::new(app_agent_id, ta_id);
-            assert_eq!(encode_transactional_account(identifiers), account);
-            assert_eq!(decode_transactional_account(&account), Ok(identifiers));
+            let identifiers =
+                NumberedSubaccountIdentifiers::new(workspace_id, numbered_subaccount_id);
+            assert_eq!(encode_numbered_subaccount(identifiers), account);
+            assert_eq!(decode_numbered_subaccount(&account), Ok(identifiers));
         }
-        BlockchainAccountInfo::Named {
-            app_agent_id,
+        BlockchainAccountInfo::NamedSubaccount {
+            workspace_id,
             account_name,
             ..
         } => {
-            let identifiers = NamedAccountIdentifiers::new(app_agent_id, account_name);
-            assert_eq!(encode_named_account(identifiers), account);
-            assert_eq!(decode_named_account(&account), Ok(identifiers));
+            let identifiers = NamedSubaccountIdentifiers::new(workspace_id, account_name);
+            assert_eq!(encode_named_subaccount(identifiers), account);
+            assert_eq!(decode_named_subaccount(&account), Ok(identifiers));
         }
     }
 

@@ -3,18 +3,18 @@
 use serde_json::{json, Value};
 use std::{env, fs, process};
 use trevokeyless::{
-    decode_account_info, encode_app_agent_account, encode_named_account,
-    encode_transactional_account, AccountId32, AccountName, AccountNameError, AccountType,
-    AppAgentId, NamedAccountIdentifiers, Ss58Error, TransactionalAccountIdentifiers,
-    TransactionalId,
+    decode_account_info, encode_named_subaccount, encode_numbered_subaccount,
+    encode_workspace_primary_account, AccountId32, AccountName, AccountNameError, AccountType,
+    NamedSubaccountIdentifiers, NumberedSubaccountId, NumberedSubaccountIdentifiers, Ss58Error,
+    WorkspaceId,
 };
 
 fn account_type_name(account_type: AccountType) -> &'static str {
     match account_type {
         AccountType::Regular => "Regular",
-        AccountType::AppAgent => "AppAgent",
-        AccountType::Transactional => "Transactional",
-        AccountType::Named => "Named",
+        AccountType::Primary => "Primary",
+        AccountType::NumberedSubaccount => "NumberedSubaccount",
+        AccountType::NamedSubaccount => "NamedSubaccount",
     }
 }
 
@@ -32,8 +32,8 @@ fn success_result(account: &AccountId32, format: u16) -> Value {
         "format": format,
         "account_id": account.to_string(),
         "account_type": account_type_name(info.account_type()),
-        "app_agent_id": info.app_agent_id().map(AppAgentId::get),
-        "ta_id": info.ta_id().map(TransactionalId::get),
+        "workspace_id": info.workspace_id().map(WorkspaceId::get),
+        "numbered_subaccount_id": info.numbered_subaccount_id().map(NumberedSubaccountId::get),
         "account_name": info.account_name().map(|name| name.to_string()),
     })
 }
@@ -63,15 +63,17 @@ fn encode_results(cases: &[Value]) -> Vec<Value> {
             .as_u64()
             .and_then(|value| value.try_into().ok())
             .expect("format must be a u16");
-        let app_agent_id = AppAgentId::new(required_u32(case, "app_agent_id"));
+        let workspace_id = WorkspaceId::new(required_u32(case, "workspace_id"));
         let account = match kind {
-            "app_agent" => encode_app_agent_account(app_agent_id),
-            "transactional" => encode_transactional_account(TransactionalAccountIdentifiers::new(
-                app_agent_id,
-                TransactionalId::new(required_u32(case, "ta_id")),
-            )),
-            "named" => encode_named_account(NamedAccountIdentifiers::new(
-                app_agent_id,
+            "primary" => encode_workspace_primary_account(workspace_id),
+            "numbered_subaccount" => {
+                encode_numbered_subaccount(NumberedSubaccountIdentifiers::new(
+                    workspace_id,
+                    NumberedSubaccountId::new(required_u32(case, "numbered_subaccount_id")),
+                ))
+            }
+            "named_subaccount" => encode_named_subaccount(NamedSubaccountIdentifiers::new(
+                workspace_id,
                 AccountName::new(
                     case["account_name"]
                         .as_str()
@@ -88,8 +90,8 @@ fn encode_results(cases: &[Value]) -> Vec<Value> {
             "account_id": account.to_string(),
             "address": account.to_ss58check_with_version(format).unwrap(),
             "account_type": account_type_name(info.account_type()),
-            "app_agent_id": info.app_agent_id().map(AppAgentId::get),
-            "ta_id": info.ta_id().map(TransactionalId::get),
+            "workspace_id": info.workspace_id().map(WorkspaceId::get),
+            "numbered_subaccount_id": info.numbered_subaccount_id().map(NumberedSubaccountId::get),
             "account_name": info.account_name().map(|name| name.to_string()),
         }));
     }
@@ -133,11 +135,13 @@ fn name_results(cases: &[Value]) -> Vec<Value> {
     let mut results = Vec::with_capacity(cases.len());
     for case in cases {
         let name = case["name"].as_str().expect("name must be a string");
-        let app_agent_id = AppAgentId::new(required_u32(case, "app_agent_id"));
+        let workspace_id = WorkspaceId::new(required_u32(case, "workspace_id"));
         let result = match AccountName::new(name.as_bytes()) {
             Ok(account_name) => {
-                let account =
-                    encode_named_account(NamedAccountIdentifiers::new(app_agent_id, account_name));
+                let account = encode_named_subaccount(NamedSubaccountIdentifiers::new(
+                    workspace_id,
+                    account_name,
+                ));
                 json!({"status": "ok", "account_id": account.to_string()})
             }
             Err(AccountNameError::InvalidLength) => {
@@ -209,14 +213,14 @@ fn classify_results(cases: &[Value]) -> Vec<Value> {
             "info": {
                 "account_id": account.to_string(),
                 "account_type": account_type_name(found),
-                "app_agent_id": info.app_agent_id().map(AppAgentId::get),
-                "ta_id": info.ta_id().map(TransactionalId::get),
+                "workspace_id": info.workspace_id().map(WorkspaceId::get),
+                "numbered_subaccount_id": info.numbered_subaccount_id().map(NumberedSubaccountId::get),
                 "account_name": info.account_name().map(|name| name.to_string()),
             },
             "typed": {
-                "app_agent": typed_result(AccountType::AppAgent, found),
-                "transactional": typed_result(AccountType::Transactional, found),
-                "named": typed_result(AccountType::Named, found),
+                "primary": typed_result(AccountType::Primary, found),
+                "numbered_subaccount": typed_result(AccountType::NumberedSubaccount, found),
+                "named_subaccount": typed_result(AccountType::NamedSubaccount, found),
             },
         }));
     }

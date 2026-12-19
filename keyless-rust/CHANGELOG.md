@@ -4,6 +4,29 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 crate follows [semantic versioning](https://semver.org). The byte encoding itself is
 frozen and never changes at any version.
 
+## [3.0.0] — 2026-12-19
+
+### Breaking changes
+
+The three keyless account types now use the Workspace vocabulary. This major release
+removes the previous API names. Encoded account bytes and SS58 address strings are
+identical to 2.0.0.
+
+| 2.x | 3.x |
+| --- | --- |
+| `AppAgentId`, `TransactionalId` | `WorkspaceId`, `NumberedSubaccountId` |
+| `AppAgent`, `Transactional`, `Named` | `Primary`, `NumberedSubaccount`, `NamedSubaccount` |
+| `app_agent_id`, `ta_id` | `workspace_id`, `numbered_subaccount_id` |
+| `TransactionalAccountIdentifiers`, `NamedAccountIdentifiers` | `NumberedSubaccountIdentifiers`, `NamedSubaccountIdentifiers` |
+| `encode_app_agent_account`, `encode_transactional_account`, `encode_named_account` | `encode_workspace_primary_account`, `encode_numbered_subaccount`, `encode_named_subaccount` (same stems for `decode_`) |
+
+The discriminant constants are now `WORKSPACE_PRIMARY_ACCOUNT_IDENTIFIER`,
+`NUMBERED_SUBACCOUNT_IDENTIFIER`, and `NAMED_SUBACCOUNT_IDENTIFIER`, with values 1,
+2, and 3. The new variant and field names also apply to serde, including
+`AccountType`, `BlockchainAccountInfo`, and the kinds in `WrongAccountType`.
+Convert stored JSON to the new names or reclassify the saved account ID. The
+`AccountId32` representation and SCALE layout are unchanged.
+
 ## [2.0.0] — 2026-07-21
 
 Everything below is the delta against 1.1.0, the previous release on crates.io.

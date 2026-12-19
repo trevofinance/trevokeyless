@@ -1,19 +1,13 @@
 # Trevo Keyless Address Encoding and Decoding Library
 
 This library provides functions for encoding and decoding keyless addresses used by the Trevo blockchain:
-application agent addresses, transactional addresses, and named addresses.
+addresses for Workspace primary accounts, numbered subaccounts, and named subaccounts.
 
-A keyless address is a type of blockchain address that does not depend on a pair of
-cryptographic keys for identification.
-Instead, it is derived from a combination of identifiers and checksums and is controlled by an AppAgent.
-This makes the keyless addresses convenient for use in off-chain applications.
-
-**Classification is not authorization.** The keyless checksum involves no key material and
-no secret of any kind — anyone can construct a valid keyless address embedding any
-AppAgent ID, for free. Never grant privileges (allow-listing, fee waivers, webhook trust,
-and the like) to an address merely because it decodes to a particular AppAgent ID. See the
-[security model](https://github.com/trevo-finance/trevokeyless/blob/main/docs/security-model.md) for the full
-contract.
+A **keyless address** is the SS58 representation of a 32-byte account ID derived from a
+Workspace ID, an account type, and, for a subaccount, a number or name. Decoding recovers
+the embedded identifiers. Workspace existence, issuer identity, and permission to act
+require separate evidence. See the
+[security model](https://github.com/trevo-finance/trevokeyless/blob/main/docs/security-model.md).
 
 ## Byte layout
 
@@ -21,16 +15,16 @@ A keyless account id is 32 bytes: an open part carrying the identifiers, followe
 checksum that fills the remainder.
 
 ```text
-AppAgent root account:   [0..=3] AppAgentId | [4] type=1 | [5..=31]  checksum
-Transactional account:   [0..=3] AppAgentId | [4] type=2 | [5..=8] TransactionalId | [9..=31]  checksum
-Named account:           [0..=3] AppAgentId | [4] type=3 | [5..=14] AccountName     | [15..=31] checksum
+Workspace primary account: [0..=3] WorkspaceId | [4] type=1 | [5..=31] checksum
+Numbered subaccount:       [0..=3] WorkspaceId | [4] type=2 | [5..=8] NumberedSubaccountId | [9..=31] checksum
+Named subaccount:          [0..=3] WorkspaceId | [4] type=3 | [5..=14] AccountName | [15..=31] checksum
 ```
 
 The identifiers are stored little-endian, and the checksum bytes are
 `blake2_256(open_part)[N..]`, where `N` is the length of the open part.
 
 Decoding recomputes the checksum for the discriminant at byte `[4]`; any mismatch, an
-unknown discriminant, or out-of-charset Named name bytes classify the account as
+unknown discriminant, or out-of-charset named subaccount name bytes classify the account as
 `Regular`. This is a forward-compatibility rule with a real upgrade obligation: any byte
 `[4]` value this library version does not recognize classifies as `Regular`, so `Regular`
 means "not a keyless account that this library version knows", not "provably not keyless".
@@ -47,66 +41,66 @@ pip install trevokeyless
 
 ## Usage
 
-### Encode and Decode AppAgent Addresses
+### Encode and Decode Workspace Primary Addresses
 
 ``` python3
 import trevokeyless
 
-app_agent_id = trevokeyless.AppAgentId(123)
+workspace_id = trevokeyless.WorkspaceId(123)
 
-# Encode an AppAgent address
-encoded_address = trevokeyless.encode_app_agent_address(app_agent_id)
+# Encode a Workspace primary address
+encoded_address = trevokeyless.encode_workspace_primary_address(workspace_id)
 assert encoded_address == "ttowKp8AmQuGfbBGikG2pbdYNnErhHRaLrdktJeZEfJVeVnTp"
 
-# Decode the AppAgent address
-decoded_app_agent_id = trevokeyless.decode_app_agent_address(encoded_address)
-assert decoded_app_agent_id == 123
+# Decode the Workspace primary address
+decoded_workspace_id = trevokeyless.decode_workspace_primary_address(encoded_address)
+assert decoded_workspace_id == 123
 ```
 
-### Encode and Decode Transactional Addresses
+### Encode and Decode Numbered Subaccount Addresses
 
 ``` python3
 import trevokeyless
 
-app_agent_id = trevokeyless.AppAgentId(123)
-transactional_address_id = trevokeyless.TransactionalId(456)
+workspace_id = trevokeyless.WorkspaceId(123)
+numbered_subaccount_id = trevokeyless.NumberedSubaccountId(456)
 
-# Encode a Transactional address
-encoded_address = trevokeyless.encode_transactional_address(
-    app_agent_id=app_agent_id,
-    ta_id=transactional_address_id,
+# Encode a numbered subaccount address
+encoded_address = trevokeyless.encode_numbered_subaccount_address(
+    workspace_id=workspace_id,
+    numbered_subaccount_id=numbered_subaccount_id,
 )
 assert encoded_address == "ttowKp8AmjjQh4GoN7xMiQWwVyyrU1Pu7GRf5HxFmV5t43TXG"
 
-# Decode the Transactional address
-decoded_data = trevokeyless.decode_transactional_address(encoded_address)
+# Decode the numbered subaccount address
+decoded_data = trevokeyless.decode_numbered_subaccount_address(encoded_address)
 assert decoded_data == (123, 456)
 ```
 
-### Encode and Decode Named Addresses
+### Encode and Decode Named Subaccount Addresses
 
 ``` python3
 import trevokeyless
 
-app_agent_id = trevokeyless.AppAgentId(123)
+workspace_id = trevokeyless.WorkspaceId(123)
 # AccountName validates on construction (10 UTF-8 bytes from 0-9 a-z A-Z - #), just like
-# AppAgentId — a bad name fails here, not inside the encoder.
+# WorkspaceId — a bad name fails here, not inside the encoder.
 account_name = trevokeyless.AccountName("hot-wallet")
 
-# Encode a Named address
-encoded_address = trevokeyless.encode_named_address(
-    app_agent_id=app_agent_id,
+# Encode a named subaccount address
+encoded_address = trevokeyless.encode_named_subaccount_address(
+    workspace_id=workspace_id,
     account_name=account_name,
 )
 assert encoded_address == "ttowKp8Ams1q53N3APEt8PQi8hJ57WjQ92KQTtJrY574nomqv"
 
-# Decode the Named address
-decoded_data = trevokeyless.decode_named_address(encoded_address)
+# Decode the named subaccount address
+decoded_data = trevokeyless.decode_named_subaccount_address(encoded_address)
 assert decoded_data == (123, "hot-wallet")
 ```
 
 Account names are case-sensitive: `Treasury-1` and `treasury-1` are two different accounts
-of the same App Agent, with different account ids and addresses. Never case-fold or trim a
+of the same Workspace, with different account ids and addresses. Never case-fold or trim a
 name before encoding, comparing, or looking one up. This matters wherever a name drives
 payment routing or an access decision.
 
@@ -115,18 +109,18 @@ payment routing or an access decision.
 ``` python3
 import trevokeyless
 
-app_agent_id = trevokeyless.AppAgentId(123)
+workspace_id = trevokeyless.WorkspaceId(123)
 
-# Encode an AppAgent address
-encoded_address = trevokeyless.encode_app_agent_address(app_agent_id)
+# Encode a Workspace primary address
+encoded_address = trevokeyless.encode_workspace_primary_address(workspace_id)
 assert encoded_address == "ttowKp8AmQuGfbBGikG2pbdYNnErhHRaLrdktJeZEfJVeVnTp"
 
 # Decode the address and classify it
 decoded_data = trevokeyless.decode_address(encoded_address)
-expected_data = trevokeyless.AppAgentAccountInfo(
+expected_data = trevokeyless.WorkspacePrimaryAccountInfo(
     address=encoded_address,
     account_id="0x7b00000001293833058fc7db52fc03f6ce344bca98bd7825ff747743f1ff63e2",
-    app_agent_id=trevokeyless.AppAgentId(123),
+    workspace_id=trevokeyless.WorkspaceId(123),
 )
 assert decoded_data == expected_data
 ```
@@ -138,9 +132,9 @@ import trevokeyless
 
 # Raw account bytes carry no SS58 format, so decode_account_id takes none.
 info = trevokeyless.decode_account_id("0x7b00000001293833058fc7db52fc03f6ce344bca98bd7825ff747743f1ff63e2")
-assert info.account_type is trevokeyless.AccountType.AppAgent
-assert isinstance(info, trevokeyless.AppAgentAccountInfo)
-assert info.app_agent_id == 123
+assert info.account_type is trevokeyless.AccountType.Primary
+assert isinstance(info, trevokeyless.WorkspacePrimaryAccountInfo)
+assert info.workspace_id == 123
 ```
 
 ### Decode an address of unknown SS58 format
@@ -155,9 +149,9 @@ info, ss58_format = trevokeyless.decode_address_with_format(
     "5EqykH6EjAZ513RNK37NMagT2KPL4xr2vJXxGCRucbXqBSA7"
 )
 assert ss58_format == 42
-assert info.account_type is trevokeyless.AccountType.AppAgent
-assert isinstance(info, trevokeyless.AppAgentAccountInfo)
-assert info.app_agent_id == 123
+assert info.account_type is trevokeyless.AccountType.Primary
+assert isinstance(info, trevokeyless.WorkspacePrimaryAccountInfo)
+assert info.workspace_id == 123
 
 # Prefer decode_address whenever the expected format is known: accepting any
 # format silently admits addresses of other networks.
@@ -181,26 +175,26 @@ import trevokeyless
 
 # The account-id counterparts of the encode_* functions return the raw 0x + 64 hex
 # interchange form directly, without going through an SS58 address.
-account_id = trevokeyless.encode_app_agent_account_id(trevokeyless.AppAgentId(123))
+account_id = trevokeyless.encode_workspace_primary_account_id(trevokeyless.WorkspaceId(123))
 assert account_id == "0x7b00000001293833058fc7db52fc03f6ce344bca98bd7825ff747743f1ff63e2"
 
-# The transactional and named identifiers have the same counterpart.
-transactional_account_id = trevokeyless.encode_transactional_account_id(
-    app_agent_id=trevokeyless.AppAgentId(123),
-    ta_id=trevokeyless.TransactionalId(7),
+# The numbered and named subaccount identifiers have the same counterpart.
+numbered_subaccount_account_id = trevokeyless.encode_numbered_subaccount_account_id(
+    workspace_id=trevokeyless.WorkspaceId(123),
+    numbered_subaccount_id=trevokeyless.NumberedSubaccountId(7),
 )
-assert transactional_account_id == "0x7b00000002070000002e8d5c5d2e5deb6e449c8ee5b098bb459957db4b467634"
+assert numbered_subaccount_account_id == "0x7b00000002070000002e8d5c5d2e5deb6e449c8ee5b098bb459957db4b467634"
 assert (
-    trevokeyless.encode_named_account_id(
-        app_agent_id=trevokeyless.AppAgentId(123),
+    trevokeyless.encode_named_subaccount_account_id(
+        workspace_id=trevokeyless.WorkspaceId(123),
         account_name=trevokeyless.AccountName("hot-wallet"),
     )
     == "0x7b00000003686f742d77616c6c65746f13294d746d30576c61b409e943f757a4"
 )
 
 # Each typed address decoder has an account-id counterpart taking the same raw form.
-assert trevokeyless.decode_app_agent_account_id(account_id) == 123
-assert trevokeyless.decode_transactional_account_id(transactional_account_id) == (123, 7)
+assert trevokeyless.decode_workspace_primary_account_id(account_id) == 123
+assert trevokeyless.decode_numbered_subaccount_account_id(numbered_subaccount_account_id) == (123, 7)
 
 # is_keyless_account_id classifies a raw account id (is_keyless_address takes an SS58
 # address); it is total over well-formed account ids.
@@ -214,7 +208,7 @@ assert not trevokeyless.is_keyless_account_id("0x" + "11" * 32)
 import trevokeyless
 
 assert trevokeyless.is_keyless_address(
-    trevokeyless.encode_app_agent_address(trevokeyless.AppAgentId(123))
+    trevokeyless.encode_workspace_primary_address(trevokeyless.WorkspaceId(123))
 )
 
 # Alice's well-known development account is a regular address
@@ -223,26 +217,26 @@ assert not trevokeyless.is_keyless_address("ttqxHzRJmmjFBcE7Lb5Xs4GNMq2gFSt28Jyv
 
 ### Validate identifiers and names without exceptions
 
-`is_app_agent_id`, `is_transactional_id`, and `is_account_name` are the non-throwing
+`is_workspace_id`, `is_numbered_subaccount_id`, and `is_account_name` are the non-throwing
 counterparts of the validating constructors — the twins of the TypeScript
-`isAppAgentId` / `isTransactionalId` / `isAccountName` type guards. Each returns `True`
+`isWorkspaceId` / `isNumberedSubaccountId` / `isAccountName` type guards. Each returns `True`
 exactly when the constructor would accept the value, and narrows it for a type checker
 (`typing.TypeGuard`), so a guarded value flows into the typed encoders without a cast.
 
 ``` python3
 import trevokeyless
 
-assert trevokeyless.is_app_agent_id(123)
-assert not trevokeyless.is_app_agent_id(-1)
-assert trevokeyless.is_transactional_id(trevokeyless.U32_MAX)
-assert not trevokeyless.is_transactional_id(2**32)
+assert trevokeyless.is_workspace_id(123)
+assert not trevokeyless.is_workspace_id(-1)
+assert trevokeyless.is_numbered_subaccount_id(trevokeyless.U32_MAX)
+assert not trevokeyless.is_numbered_subaccount_id(2**32)
 assert trevokeyless.is_account_name("Treasury-1")
 assert not trevokeyless.is_account_name("too-short")   # 9 UTF-8 bytes, not 10
 assert not trevokeyless.is_account_name("invalid@#!")  # 10 bytes, but '@' and '!' are outside the charset
 
 user_input = 123
-if trevokeyless.is_app_agent_id(user_input):
-    address = trevokeyless.encode_app_agent_address(user_input)
+if trevokeyless.is_workspace_id(user_input):
+    address = trevokeyless.encode_workspace_primary_address(user_input)
 ```
 
 ### Handle decoding errors
@@ -286,16 +280,16 @@ import trevokeyless
 # The shape of the wire format, exported under the same names by all three
 # implementations.
 assert trevokeyless.ACCOUNT_ID_LENGTH == 32       # bytes in an account id
-assert trevokeyless.ACCOUNT_NAME_LENGTH == 10     # UTF-8 bytes in a Named account name
-assert trevokeyless.U32_MAX == 4294967295         # largest AppAgent / Transactional ID
+assert trevokeyless.ACCOUNT_NAME_LENGTH == 10     # UTF-8 bytes in a named subaccount name
+assert trevokeyless.U32_MAX == 4294967295         # largest Primary / numbered subaccount ID
 assert trevokeyless.SS58_FORMAT_TREVO_ASSET_HUB == 5335  # the default SS58 format
 assert trevokeyless.SS58_MAX_ADDRESS_LENGTH == 50 # longest accepted SS58 address
 
 # The account type discriminant stored at byte [4] of a keyless account id; equal to the
 # corresponding AccountType value.
-assert trevokeyless.APP_AGENT_ACCOUNT_IDENTIFIER == trevokeyless.AccountType.AppAgent.value == 1
-assert trevokeyless.TRANSACTIONAL_ACCOUNT_IDENTIFIER == trevokeyless.AccountType.Transactional.value == 2
-assert trevokeyless.NAMED_ACCOUNT_IDENTIFIER == trevokeyless.AccountType.Named.value == 3
+assert trevokeyless.WORKSPACE_PRIMARY_ACCOUNT_IDENTIFIER == trevokeyless.AccountType.Primary.value == 1
+assert trevokeyless.NUMBERED_SUBACCOUNT_IDENTIFIER == trevokeyless.AccountType.NumberedSubaccount.value == 2
+assert trevokeyless.NAMED_SUBACCOUNT_IDENTIFIER == trevokeyless.AccountType.NamedSubaccount.value == 3
 assert trevokeyless.AccountType.Regular.value == 0
 ```
 
@@ -305,23 +299,23 @@ Every name in `trevokeyless.__all__` is public API. Besides the functions and co
 
 | Name | What it is |
 |---|---|
-| `AppAgentId`, `TransactionalId` | validating `int` subclasses; a bad identifier fails where it is written, not inside an encoder |
+| `WorkspaceId`, `NumberedSubaccountId` | validating `int` subclasses; a bad identifier fails where it is written, not inside an encoder |
 | `AccountName` | a validating `str` subclass: exactly 10 UTF-8 bytes from `0-9 a-z A-Z - #` |
-| `AccountType` | the `Regular \| AppAgent \| Transactional \| Named` enum (values `0..3`) |
+| `AccountType` | the `Regular \| Primary \| NumberedSubaccount \| NamedSubaccount` enum (values `0..3`) |
 | `BlockchainAccountInfo` | the union of the four decoded-info dataclasses below |
-| `RegularAccountInfo`, `AppAgentAccountInfo`, `TransactionalAccountInfo`, `NamedAccountInfo` | frozen dataclasses; each carries only the identifiers its variant actually has |
+| `RegularAccountInfo`, `WorkspacePrimaryAccountInfo`, `NumberedSubaccountInfo`, `NamedSubaccountInfo` | frozen dataclasses; each carries only the identifiers its variant actually has |
 | `DecodedAddressWithFormat` | the `(info, ss58_format)` pair returned by `decode_address_with_format` |
-| `DecodedTransactionalAddress`, `DecodedNamedAddress` | the named tuples the typed decoders return |
+| `DecodedNumberedSubaccountAddress`, `DecodedNamedSubaccountAddress` | the named tuples the typed decoders return |
 | `Ss58Error`, `Ss58FormatMismatchError`, `AccountNameError`, `AccountTypeMismatchError`, `ParseAccountIdError`, `NotAnAddressError` | the error taxonomy (see below) |
 | `Ss58ErrorKind`, `AccountNameErrorKind` | the `Literal` unions of the cross-language `kind` values |
 | `BlockchainAddress`, `BlockchainAccountId`, `SS58Format` | readability aliases for `str`, `str`, `int` |
 
 ## Accepted input and errors
 
-`AppAgentId` and `TransactionalId` are distinct, validating `int` subclasses: the
+`WorkspaceId` and `NumberedSubaccountId` are distinct, validating `int` subclasses: the
 constructor rejects anything that is not an integer in the u32 range `[0, 4294967295]`
 (`bool` included), so a bad identifier fails where it is written rather than deep inside
-an encoder. They remain usable wherever an `int` is (`AppAgentId(1) + 1 == 2`). Use them
+an encoder. They remain usable wherever an `int` is (`WorkspaceId(1) + 1 == 2`). Use them
 at typed call sites so a type checker also catches accidentally transposed IDs; encoders
 with multiple logical identifiers are keyword-only for the same reason. Every
 `ss58_format` argument is keyword-only, across encoders and decoders alike.
@@ -336,12 +330,12 @@ characters) is classified with `decode_account_id` instead; raw account bytes ca
 SS58 format, so that function takes no `ss58_format` argument, and `decode_address`
 (like `decode_address_with_format`) rejects `0x` input outright. Each typed address
 decoder has an account-id counterpart on the same raw form
-(`decode_app_agent_account_id`, `decode_transactional_account_id`,
-`decode_named_account_id`), as does `is_keyless_address` (`is_keyless_account_id`).
+(`decode_workspace_primary_account_id`, `decode_numbered_subaccount_account_id`,
+`decode_named_subaccount_account_id`), as does `is_keyless_address` (`is_keyless_account_id`).
 `encode_address` is the reverse direction: it takes the same raw account id form and
 renders the SS58 address for the given format. `BlockchainAccountInfo` is a union of four frozen,
-slotted, keyword-only dataclasses: `RegularAccountInfo`, `AppAgentAccountInfo`,
-`TransactionalAccountInfo`, and `NamedAccountInfo`. Each variant contains only the
+slotted, keyword-only dataclasses: `RegularAccountInfo`, `WorkspacePrimaryAccountInfo`,
+`NumberedSubaccountInfo`, and `NamedSubaccountInfo`. Each variant contains only the
 identifiers valid for that classification; checking `isinstance` or `account_type`
 determines which fields exist. These dataclasses are decoder **output values**, not
 validation tokens: do not trust a caller-constructed or deserialized instance as proof
@@ -371,9 +365,9 @@ Five `ValueError` subclasses carry structured details:
   attributes) — raised only when the address is a fully valid SS58 string of a
   different format; an invalid address always raises its validation kind instead.
 - `AccountTypeMismatchError` (`expected`/`found` attributes) from the typed decoders
-  (`decode_app_agent_address`, `decode_transactional_address`, `decode_named_address`
+  (`decode_workspace_primary_address`, `decode_numbered_subaccount_address`, `decode_named_subaccount_address`
   and their `*_account_id` counterparts) when the input decodes to a different type.
-- `AccountNameError` from the Named encoders, whose `kind` is `"InvalidLength"` or
+- `AccountNameError` from the named subaccount encoders, whose `kind` is `"InvalidLength"` or
   `"InvalidCharacter"`.
 - `ParseAccountIdError` from the raw-account-id entry points (`decode_account_id`,
   `encode_address`, `is_keyless_account_id`, `decode_*_account_id`) when the input is
@@ -383,7 +377,7 @@ Five `ValueError` subclasses carry structured details:
   `decode_address_with_format`, `is_keyless_address`, `decode_*_address`) when given a
   raw `0x` account id — the guidance to use the account-id entry point instead.
 
-The encoding functions validate their inputs: AppAgent and Transactional IDs must be
+The encoding functions validate their inputs: Primary and numbered subaccount IDs must be
 integers in the u32 range `[0, 4294967295]` (matching the `u32` identifiers of the
 on-chain encoding), and account names must be exactly `ACCOUNT_NAME_LENGTH` (10) **UTF-8
 bytes** from the set `0-9 a-z A-Z - #`. The length rule is the *byte* length, exactly as

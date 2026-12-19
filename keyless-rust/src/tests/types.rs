@@ -118,9 +118,15 @@ mod tests_display {
     #[test]
     fn test_account_type_display() {
         assert_eq!(format!("{}", AccountType::Regular), "Regular");
-        assert_eq!(format!("{}", AccountType::AppAgent), "AppAgent");
-        assert_eq!(format!("{}", AccountType::Transactional), "Transactional");
-        assert_eq!(format!("{}", AccountType::Named), "Named");
+        assert_eq!(format!("{}", AccountType::Primary), "Primary");
+        assert_eq!(
+            format!("{}", AccountType::NumberedSubaccount),
+            "NumberedSubaccount"
+        );
+        assert_eq!(
+            format!("{}", AccountType::NamedSubaccount),
+            "NamedSubaccount"
+        );
     }
 
     #[test]
@@ -143,31 +149,31 @@ mod tests_display {
             format!(
                 "{}",
                 KeylessDecodeError::WrongAccountType {
-                    expected: AccountType::AppAgent,
+                    expected: AccountType::Primary,
                     found: AccountType::Regular
                 }
             ),
-            "Account is not an App Agent root account (found: Regular)"
+            "Account is not a Workspace primary account (found: Regular)"
         );
         assert_eq!(
             format!(
                 "{}",
                 KeylessDecodeError::WrongAccountType {
-                    expected: AccountType::Transactional,
-                    found: AccountType::Named
+                    expected: AccountType::NumberedSubaccount,
+                    found: AccountType::NamedSubaccount
                 }
             ),
-            "Account is not a Transactional account (found: Named)"
+            "Account is not a numbered subaccount (found: NamedSubaccount)"
         );
         assert_eq!(
             format!(
                 "{}",
                 KeylessDecodeError::WrongAccountType {
-                    expected: AccountType::Named,
-                    found: AccountType::AppAgent
+                    expected: AccountType::NamedSubaccount,
+                    found: AccountType::Primary
                 }
             ),
-            "Account is not a Named account (found: AppAgent)"
+            "Account is not a named subaccount (found: Primary)"
         );
     }
 
@@ -201,16 +207,16 @@ mod tests_display {
     #[test]
     fn test_all_types_implement_hash() {
         fn assert_impl<T: core::hash::Hash>() {}
-        assert_impl::<AppAgentId>();
-        assert_impl::<TransactionalId>();
+        assert_impl::<WorkspaceId>();
+        assert_impl::<NumberedSubaccountId>();
         assert_impl::<AccountId32>();
         assert_impl::<AccountName>();
         assert_impl::<AccountNameError>();
         assert_impl::<AccountType>();
         assert_impl::<KeylessDecodeError>();
         assert_impl::<BlockchainAccountInfo>();
-        assert_impl::<TransactionalAccountIdentifiers>();
-        assert_impl::<NamedAccountIdentifiers>();
+        assert_impl::<NumberedSubaccountIdentifiers>();
+        assert_impl::<NamedSubaccountIdentifiers>();
         assert_impl::<ParseAccountIdError>();
         assert_impl::<InvalidAccountIdLength>();
         assert_impl::<InvalidAccountType>();
@@ -233,9 +239,9 @@ mod tests_display {
     fn test_account_type_try_from_u8() {
         for account_type in [
             AccountType::Regular,
-            AccountType::AppAgent,
-            AccountType::Transactional,
-            AccountType::Named,
+            AccountType::Primary,
+            AccountType::NumberedSubaccount,
+            AccountType::NamedSubaccount,
         ] {
             assert_eq!(
                 AccountType::try_from(account_type as u8),
@@ -258,8 +264,8 @@ mod tests_display {
     #[test]
     fn test_ordered_types_implement_ord() {
         fn assert_impl<T: Ord>() {}
-        assert_impl::<AppAgentId>();
-        assert_impl::<TransactionalId>();
+        assert_impl::<WorkspaceId>();
+        assert_impl::<NumberedSubaccountId>();
         assert_impl::<AccountId32>();
         assert_impl::<AccountName>();
         assert_impl::<AccountType>();
@@ -417,17 +423,17 @@ mod tests_scale_codec {
 
     #[test]
     fn test_identifier_scale_abi_is_u32_little_endian() {
-        let app_agent_id = AppAgentId::new(0x1234_5678);
-        let transactional_id = TransactionalId::new(0x90ab_cdef);
-        assert_eq!(app_agent_id.encode(), [0x78, 0x56, 0x34, 0x12]);
-        assert_eq!(transactional_id.encode(), [0xef, 0xcd, 0xab, 0x90]);
+        let workspace_id = WorkspaceId::new(0x1234_5678);
+        let numbered_subaccount_id = NumberedSubaccountId::new(0x90ab_cdef);
+        assert_eq!(workspace_id.encode(), [0x78, 0x56, 0x34, 0x12]);
+        assert_eq!(numbered_subaccount_id.encode(), [0xef, 0xcd, 0xab, 0x90]);
         assert_eq!(
-            AppAgentId::decode(&mut &app_agent_id.encode()[..]).unwrap(),
-            app_agent_id
+            WorkspaceId::decode(&mut &workspace_id.encode()[..]).unwrap(),
+            workspace_id
         );
         assert_eq!(
-            TransactionalId::decode(&mut &transactional_id.encode()[..]).unwrap(),
-            transactional_id
+            NumberedSubaccountId::decode(&mut &numbered_subaccount_id.encode()[..]).unwrap(),
+            numbered_subaccount_id
         );
     }
 
@@ -435,16 +441,16 @@ mod tests_scale_codec {
     fn test_keyless_decode_error_scale_codec() {
         for error in [
             KeylessDecodeError::WrongAccountType {
-                expected: AccountType::AppAgent,
+                expected: AccountType::Primary,
                 found: AccountType::Regular,
             },
             KeylessDecodeError::WrongAccountType {
-                expected: AccountType::Transactional,
-                found: AccountType::AppAgent,
+                expected: AccountType::NumberedSubaccount,
+                found: AccountType::Primary,
             },
             KeylessDecodeError::WrongAccountType {
-                expected: AccountType::Named,
-                found: AccountType::Transactional,
+                expected: AccountType::NamedSubaccount,
+                found: AccountType::NumberedSubaccount,
             },
         ] {
             let encoded = error.encode();
@@ -463,25 +469,25 @@ mod tests_scale_codec {
 
         assert_eq!(
             KeylessDecodeError::WrongAccountType {
-                expected: AccountType::Named,
-                found: AccountType::Transactional,
+                expected: AccountType::NamedSubaccount,
+                found: AccountType::NumberedSubaccount,
             }
             .encode(),
             [0, 3, 2]
         );
 
         assert_eq!(
-            TransactionalAccountIdentifiers::new(
-                AppAgentId::new(0x1234_5678),
-                TransactionalId::new(0x90ab_cdef),
+            NumberedSubaccountIdentifiers::new(
+                WorkspaceId::new(0x1234_5678),
+                NumberedSubaccountId::new(0x90ab_cdef),
             )
             .encode(),
             [0x78, 0x56, 0x34, 0x12, 0xef, 0xcd, 0xab, 0x90]
         );
 
         assert_eq!(
-            NamedAccountIdentifiers::new(
-                AppAgentId::new(0x1234_5678),
+            NamedSubaccountIdentifiers::new(
+                WorkspaceId::new(0x1234_5678),
                 AccountName::new(b"hot-wallet").unwrap(),
             )
             .encode(),
@@ -493,9 +499,9 @@ mod tests_scale_codec {
     fn test_account_type_scale_codec() {
         for (account_type, expected_index) in [
             (AccountType::Regular, 0u8),
-            (AccountType::AppAgent, 1),
-            (AccountType::Transactional, 2),
-            (AccountType::Named, 3),
+            (AccountType::Primary, 1),
+            (AccountType::NumberedSubaccount, 2),
+            (AccountType::NamedSubaccount, 3),
         ] {
             let encoded = account_type.encode();
             // The SCALE variant index matches the numeric values of the Python/TypeScript
@@ -510,14 +516,21 @@ mod tests_scale_codec {
     fn test_blockchain_account_info_scale_codec() {
         for info in [
             crate::decode_account_info(&AccountId32::new([0u8; 32])),
-            crate::decode_account_info(&crate::encode_app_agent_account(AppAgentId::new(7))),
-            crate::decode_account_info(&crate::encode_transactional_account(
-                TransactionalAccountIdentifiers::new(AppAgentId::new(7), TransactionalId::new(9)),
-            )),
-            crate::decode_account_info(&crate::encode_named_account(NamedAccountIdentifiers::new(
-                AppAgentId::new(7),
-                AccountName::new(b"hot-wallet").unwrap(),
+            crate::decode_account_info(&crate::encode_workspace_primary_account(WorkspaceId::new(
+                7,
             ))),
+            crate::decode_account_info(&crate::encode_numbered_subaccount(
+                NumberedSubaccountIdentifiers::new(
+                    WorkspaceId::new(7),
+                    NumberedSubaccountId::new(9),
+                ),
+            )),
+            crate::decode_account_info(&crate::encode_named_subaccount(
+                NamedSubaccountIdentifiers::new(
+                    WorkspaceId::new(7),
+                    AccountName::new(b"hot-wallet").unwrap(),
+                ),
+            )),
         ] {
             let encoded = info.encode();
             assert_eq!(encoded.len(), 32);
@@ -531,9 +544,9 @@ mod tests_scale_codec {
     /// normalized to the classification derived from that account id while decoding.
     #[test]
     fn test_blockchain_account_info_scale_decode_derives_identifiers() {
-        let inconsistent = BlockchainAccountInfo::AppAgent {
+        let inconsistent = BlockchainAccountInfo::Primary {
             account_id: AccountId32::new([0u8; 32]),
-            app_agent_id: AppAgentId::new(999),
+            workspace_id: WorkspaceId::new(999),
         };
         assert_ne!(
             crate::keyless::decode_account_info(&inconsistent.account_id()),
@@ -557,16 +570,16 @@ mod tests_scale_codec {
     #[test]
     fn test_all_types_implement_decode_with_mem_tracking() {
         fn assert_impl<T: DecodeWithMemTracking>() {}
-        assert_impl::<AppAgentId>();
-        assert_impl::<TransactionalId>();
+        assert_impl::<WorkspaceId>();
+        assert_impl::<NumberedSubaccountId>();
         assert_impl::<AccountId32>();
         assert_impl::<AccountName>();
         assert_impl::<AccountNameError>();
         assert_impl::<AccountType>();
         assert_impl::<KeylessDecodeError>();
         assert_impl::<BlockchainAccountInfo>();
-        assert_impl::<TransactionalAccountIdentifiers>();
-        assert_impl::<NamedAccountIdentifiers>();
+        assert_impl::<NumberedSubaccountIdentifiers>();
+        assert_impl::<NamedSubaccountIdentifiers>();
     }
 
     /// Compile-time check that every public type supports `codec::EncodeLike`.
@@ -579,16 +592,16 @@ mod tests_scale_codec {
     #[test]
     fn test_all_types_implement_encode_like() {
         fn assert_impl<T: EncodeLike>() {}
-        assert_impl::<AppAgentId>();
-        assert_impl::<TransactionalId>();
+        assert_impl::<WorkspaceId>();
+        assert_impl::<NumberedSubaccountId>();
         assert_impl::<AccountId32>();
         assert_impl::<AccountName>();
         assert_impl::<AccountNameError>();
         assert_impl::<AccountType>();
         assert_impl::<KeylessDecodeError>();
         assert_impl::<BlockchainAccountInfo>();
-        assert_impl::<TransactionalAccountIdentifiers>();
-        assert_impl::<NamedAccountIdentifiers>();
+        assert_impl::<NumberedSubaccountIdentifiers>();
+        assert_impl::<NamedSubaccountIdentifiers>();
     }
 
     /// Compile-time check that the public types satisfy the full `frame_support::Parameter`
@@ -600,13 +613,13 @@ mod tests_scale_codec {
         use scale_info::TypeInfo;
 
         fn assert_parameter<T: Codec + EncodeLike + Clone + Eq + Debug + TypeInfo + 'static>() {}
-        assert_parameter::<AppAgentId>();
-        assert_parameter::<TransactionalId>();
+        assert_parameter::<WorkspaceId>();
+        assert_parameter::<NumberedSubaccountId>();
         assert_parameter::<AccountId32>();
         assert_parameter::<AccountType>();
         assert_parameter::<BlockchainAccountInfo>();
-        assert_parameter::<TransactionalAccountIdentifiers>();
-        assert_parameter::<NamedAccountIdentifiers>();
+        assert_parameter::<NumberedSubaccountIdentifiers>();
+        assert_parameter::<NamedSubaccountIdentifiers>();
     }
 
     /// Pins the `MaxEncodedLen` values of every public type. These feed Substrate
@@ -623,8 +636,8 @@ mod tests_scale_codec {
         assert_eq!(KeylessDecodeError::max_encoded_len(), 3);
         // The verified info type encodes only its account id; identifiers are derived.
         assert_eq!(BlockchainAccountInfo::max_encoded_len(), 32);
-        assert_eq!(TransactionalAccountIdentifiers::max_encoded_len(), 8);
-        assert_eq!(NamedAccountIdentifiers::max_encoded_len(), 14);
+        assert_eq!(NumberedSubaccountIdentifiers::max_encoded_len(), 8);
+        assert_eq!(NamedSubaccountIdentifiers::max_encoded_len(), 14);
     }
 
     #[test]
@@ -649,9 +662,9 @@ mod tests_scale_codec {
 
     #[test]
     fn test_scale_decode_rejects_truncated_input() {
-        let info = BlockchainAccountInfo::Named {
+        let info = BlockchainAccountInfo::NamedSubaccount {
             account_id: AccountId32::new(core::array::from_fn(|i| i as u8)),
-            app_agent_id: AppAgentId::new(7),
+            workspace_id: WorkspaceId::new(7),
             account_name: AccountName::new(b"hot-wallet").unwrap(),
         };
         let encoded = info.encode();
@@ -663,7 +676,7 @@ mod tests_scale_codec {
         }
 
         let error = KeylessDecodeError::WrongAccountType {
-            expected: AccountType::Named,
+            expected: AccountType::NamedSubaccount,
             found: AccountType::Regular,
         };
         let encoded = error.encode();
@@ -693,12 +706,12 @@ mod tests_scale_codec {
             Some("BlockchainAccountInfo")
         );
         assert_eq!(
-            ident::<TransactionalAccountIdentifiers>(),
-            Some("TransactionalAccountIdentifiers")
+            ident::<NumberedSubaccountIdentifiers>(),
+            Some("NumberedSubaccountIdentifiers")
         );
         assert_eq!(
-            ident::<NamedAccountIdentifiers>(),
-            Some("NamedAccountIdentifiers")
+            ident::<NamedSubaccountIdentifiers>(),
+            Some("NamedSubaccountIdentifiers")
         );
     }
 }

@@ -17,3 +17,7 @@ Use UTF-8 byte length for account names, reject non-primitive strings, and keep 
 IDs separate from SS58 addresses. New public API starts in Rust and updates runtime/type
 surface pins, executable README, conformance where observable, version, and changelog.
 The bundled Hermes binaries target x64; another architecture supplies `HERMES_BINARY`.
+
+Workspace encoders use the `workspaceId()` and `numberedSubaccountId()` factories
+and the corresponding branded options properties. The classifier narrows on
+`AccountType.Primary`, `AccountType.NumberedSubaccount`, and `AccountType.NamedSubaccount`.
