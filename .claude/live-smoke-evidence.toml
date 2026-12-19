@@ -2,7 +2,7 @@ schema_version = 1
 adapter = "claude"
 client_version = "Claude Code 2.1.341"
 recorded_at = "2026-12-19"
-input_digest = "sha256:05e32d6725acd61a3f3e514f266bba8e11e3bac29e4412f20b254fdea9d434e3"
+input_digest = "sha256:c5e071fb46f2c30a1fc01da66c0e2381314c7e02081c666469d30220697be095"
 
 [probe.root_context]
 result = "NOT_RUN"

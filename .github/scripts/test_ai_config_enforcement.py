@@ -66,26 +66,30 @@ class SecretBoundaryTests(unittest.TestCase):
     def test_safe_ai_configuration_is_accepted(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
+            write(root / ".demo/adapter.toml", 'id = "demo"\n')
             write(root / ".demo/README.md", "No account-backed probe was run.\n")
-            self.assertEqual(validate_secret_boundaries(root, [demo_adapter()]), [])
+            self.assertEqual(validate_secret_boundaries(root), [])
 
     def test_credential_content_reports_only_its_path(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             field = "api_" + "key"
             value = "sensitive" * 4
+            write(root / ".demo/adapter.toml", "invalid TOML\n")
             write(root / ".demo/settings.json", f'{{"{field}": "{value}"}}\n')
-            errors = validate_secret_boundaries(root, [demo_adapter()])
+            errors = validate_secret_boundaries(root)
             rendered = "\n".join(errors)
+            self.assertEqual(len(errors), 1)
             self.assertIn(".demo/settings.json", rendered)
             self.assertNotIn(value, rendered)
 
     def test_transcript_and_environment_paths_are_rejected(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
+            write(root / ".demo/adapter.toml", 'id = "demo"\n')
             write(root / ".demo/transcripts/run.json", "{}\n")
             write(root / ".agents/.env", "local\n")
-            errors = validate_secret_boundaries(root, [demo_adapter()])
+            errors = validate_secret_boundaries(root)
             self.assertEqual(len(errors), 2)
 
 

@@ -5,7 +5,6 @@ from __future__ import annotations
 import re
 from pathlib import Path, PurePosixPath
 
-from .adapters import Adapter, discover_adapters
 from .common import repository_paths
 
 TEXT_SUFFIXES = {".json", ".jsonl", ".md", ".toml", ".yaml", ".yml"}
@@ -19,10 +18,6 @@ BEARER = re.compile(r"(?i)authorization[\"']?\s*[:=]\s*[\"']bearer\s+[A-Za-z0-9_
 KEY_PREFIX = re.compile(r"\bsk-[A-Za-z0-9_-]{16,}\b")
 PRIVATE_KEY = re.compile(r"-{5}BEGIN (?:EC |OPENSSH |RSA )?PRIVATE KEY-{5}")
 TRANSCRIPT_BODY = re.compile(r"[\"'](?:conversation|messages|turns)[\"']\s*:\s*\[")
-
-
-def adapter_roots(adapters: list[Adapter]) -> set[str]:
-    return {adapter.root.parts[0] for adapter in adapters}
 
 
 def ai_owned(path: PurePosixPath, roots: set[str]) -> bool:
@@ -49,12 +44,8 @@ def suspicious_text(path: Path) -> bool:
     return any(pattern.search(text) for pattern in (ASSIGNMENT, BEARER, KEY_PREFIX, PRIVATE_KEY, TRANSCRIPT_BODY))
 
 
-def validate_secret_boundaries(root: Path, adapters: list[Adapter] | None = None) -> list[str]:
-    if adapters is None:
-        adapters, discovery_errors = discover_adapters(root)
-        if discovery_errors:
-            return discovery_errors
-    roots = adapter_roots(adapters)
+def validate_secret_boundaries(root: Path) -> list[str]:
+    roots = {path.parent.name for path in root.glob("*/adapter.toml") if path.is_file()}
     errors: list[str] = []
     for relative in repository_paths(root):
         if not ai_owned(relative, roots):

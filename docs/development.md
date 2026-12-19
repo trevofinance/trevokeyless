@@ -70,15 +70,16 @@ The deterministic neutral owner is:
 python3 .github/scripts/check_ai_config.py --scope core
 ```
 
-Use `--scope adapters` for installed adapter contracts and `--scope all` for the combined
-remote verdict. The combined verdict scans tracked and pending AI configuration for secret
-or transcript material, overlays the complete working patch into an isolated Git worktree,
-removes every installed adapter and its external shims, and reruns core validation. Run unit
-tests through the `scripts` set. Provider adapters own independent static, mutation, and
-live-smoke entry points; static repository validation never claims live client behavior.
+GitHub CI runs the core check and `--scope secrets` to scan AI configuration for secret
+or transcript material. Run `--scope adapters` locally for installed adapter contracts or
+`--scope all` for the combined local verdict. The combined verdict also overlays the
+complete working patch into an isolated Git worktree, removes every installed adapter and
+its external shims, and reruns core validation. Run repository-script unit tests through the
+`scripts` set. Each adapter's README gives its local static and mutation checks and its
+live-smoke procedure.
 Live records are required even when a probe cannot run: use `NOT_RUN` with a concise reason.
 Each record's SHA-256 input binding covers canonical routers and skills plus the adapter's
-manifest, mechanics, smoke procedure, external shims, and workflow; changing any input makes
+manifest, mechanics, smoke procedure, and external shims. Changing any input makes
 the record stale until it is deliberately refreshed.
 
 ## CI overview

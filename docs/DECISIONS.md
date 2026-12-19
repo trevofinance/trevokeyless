@@ -34,6 +34,11 @@ are removable one-way consumers discovered through `adapter.toml`. Equivalent ou
 not identical provider-native files, define parity. The core must validate with every
 adapter absent; a stale present adapter fails adapter scope only.
 
+Installed adapter contracts run locally. The GitHub AI-configuration job runs neutral core
+validation, repository-script regression tests, and secret and transcript scanning. Running
+installed adapter contracts locally is a repository exception to the shared remote gate
+policy.
+
 Redundant provider-native agent wrappers are not part of the selected topology. A future
 wrapper requires a provider capability that cannot be expressed by a portable skill and
 must contain mechanics only.

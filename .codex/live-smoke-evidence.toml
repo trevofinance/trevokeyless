@@ -2,16 +2,16 @@ schema_version = 1
 adapter = "codex"
 client_version = "codex-cli 0.179.0"
 recorded_at = "2026-12-19"
-input_digest = "sha256:0fae1f8cd83f05157ef96864baa35ea11974e0acb06a536d69856a9408d387a6"
+input_digest = "sha256:7ab62175c8cb79b52d880779916b0081cfe89164ac6883a7bf7d59de95230a51"
 
 [probe.root_context]
-result = "PASS"
-summary = "A fresh root session identified the automatically loaded AGENTS.md and verified run_checks.py as the check owner."
+result = "NOT_RUN"
+summary = "The root session probe was not repeated after the adapter's CI workflow was removed."
 
 [probe.nested_context]
-result = "PASS"
-summary = "A fresh Rust package session identified both the root and Rust package routers from its launch context."
+result = "NOT_RUN"
+summary = "The nested session probe was not repeated after the adapter's CI workflow was removed."
 
 [probe.portable_skill]
-result = "PASS"
-summary = "A fresh session used the canonical context-resolve skill and ran its resolver successfully for the Rust implementation scope."
+result = "NOT_RUN"
+summary = "The portable skill probe was not repeated after the adapter's CI workflow was removed."

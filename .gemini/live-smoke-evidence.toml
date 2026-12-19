@@ -2,7 +2,7 @@ schema_version = 1
 adapter = "gemini"
 client_version = "UNAVAILABLE"
 recorded_at = "2026-12-19"
-input_digest = "sha256:33d3294e69dcba53f311aa71a0b60268633f185139d774c4c29d82beedd0d099"
+input_digest = "sha256:fc1c359de0d7d39ca3087f9c4c0ab1d3572f0da4524a00f7a335b788da8911e2"
 
 [probe.root_context]
 result = "NOT_RUN"

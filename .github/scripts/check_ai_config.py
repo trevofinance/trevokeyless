@@ -7,7 +7,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from ai_config.adapters import Adapter, validate_adapters
+from ai_config.adapters import validate_adapters
 from ai_config.boundaries import validate_boundaries
 from ai_config.core import validate_core
 from ai_config.independence import validate_core_independence
@@ -18,22 +18,22 @@ ROOT = Path(__file__).resolve().parents[2]
 
 def validate(scope: str, root: Path = ROOT) -> list[str]:
     errors: list[str] = []
-    adapters: list[Adapter] = []
     if scope in {"core", "all"}:
         errors.extend(validate_core(root))
     if scope in {"adapters", "all"}:
         adapters, adapter_errors = validate_adapters(root)
         errors.extend(adapter_errors)
         errors.extend(validate_boundaries(root, adapters))
+    if scope in {"secrets", "all"}:
+        errors.extend(validate_secret_boundaries(root))
     if scope == "all":
-        errors.extend(validate_secret_boundaries(root, adapters))
         errors.extend(validate_core_independence(root))
     return errors
 
 
 def arguments() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--scope", choices=("core", "adapters", "all"), default="core")
+    parser.add_argument("--scope", choices=("core", "adapters", "secrets", "all"), default="core")
     return parser.parse_args()
 
 

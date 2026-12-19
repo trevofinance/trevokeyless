@@ -20,7 +20,6 @@ SHIM = """@AGENTS.md
 Gemini CLI mechanics and fallback behavior are documented in `.gemini/README.md`. Shared
 skills remain canonical under `.agents/skills`.
 """
-WORKFLOW = PurePosixPath(".github/workflows/check-gemini-adapter.yml")
 
 
 def validate_contract() -> list[str]:
@@ -57,33 +56,11 @@ def validate_native_skills() -> list[str]:
     return errors
 
 
-def validate_workflow() -> list[str]:
-    try:
-        text = (ROOT / WORKFLOW).read_text(encoding="utf8")
-    except OSError as error:
-        return [f"Gemini adapter workflow is missing: {error}"]
-    required = (
-        "persist-credentials: false",
-        "python3 .gemini/check_adapter.py",
-        "python3 -m unittest discover -s .gemini -p 'test_*.py' --verbose",
-        "python3 .github/scripts/check_ai_config.py --scope adapters",
-    )
-    errors = [
-        f"Gemini adapter workflow is missing: {item}"
-        for item in required
-        if item not in text
-    ]
-    if "branches:" in text:
-        errors.append("Gemini adapter workflow must not be restricted to one branch")
-    return errors
-
-
 def validate() -> list[str]:
     return [
         *validate_contract(),
         *validate_shim(),
         *validate_native_skills(),
-        *validate_workflow(),
     ]
 
 

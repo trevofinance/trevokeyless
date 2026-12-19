@@ -35,7 +35,6 @@ REQUIRED_INSTRUCTIONS = {
     PurePosixPath("keyless-rust/AGENTS.md"),
     PurePosixPath("keyless-ts/AGENTS.md"),
 }
-WORKFLOW = PurePosixPath(".github/workflows/check-codex-adapter.yml")
 
 
 def validate_contract() -> list[str]:
@@ -84,33 +83,11 @@ def validate_native_discovery(
     return errors
 
 
-def validate_workflow() -> list[str]:
-    try:
-        text = (ROOT / WORKFLOW).read_text(encoding="utf8")
-    except OSError as error:
-        return [f"Codex adapter workflow is missing: {error}"]
-    required = (
-        "persist-credentials: false",
-        "python3 .codex/check_adapter.py",
-        "python3 -m unittest discover -s .codex -p 'test_*.py' --verbose",
-        "python3 .github/scripts/check_ai_config.py --scope adapters",
-    )
-    errors = [
-        f"Codex adapter workflow is missing: {item}"
-        for item in required
-        if item not in text
-    ]
-    if "branches:" in text:
-        errors.append("Codex adapter workflow must not be restricted to one branch")
-    return errors
-
-
 def validate() -> list[str]:
     return [
         *validate_contract(),
         *validate_config(),
         *validate_native_discovery(),
-        *validate_workflow(),
     ]
 
 

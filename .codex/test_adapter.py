@@ -54,21 +54,5 @@ class CodexAdapterTests(unittest.TestCase):
         self.assertTrue(any("not a shim" in error for error in errors))
         self.assertTrue(any("provider-local agents" in error for error in errors))
 
-    def test_branch_restricted_workflow_is_rejected(self) -> None:
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            write(
-                root / check_adapter.WORKFLOW,
-                "branches: [main]\n"
-                "persist-credentials: false\n"
-                "python3 .codex/check_adapter.py\n"
-                "python3 -m unittest discover -s .codex -p 'test_*.py' --verbose\n"
-                "python3 .github/scripts/check_ai_config.py --scope adapters\n",
-            )
-            with mock.patch.object(check_adapter, "ROOT", root):
-                errors = check_adapter.validate_workflow()
-        self.assertTrue(any("restricted" in error for error in errors))
-
-
 if __name__ == "__main__":
     unittest.main()

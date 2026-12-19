@@ -41,7 +41,6 @@ EXPECTED_SETTINGS: dict[str, Any] = {
     "permissions": {"defaultMode": "bypassPermissions"},
     "sandbox": {"enabled": False},
 }
-WORKFLOW = PurePosixPath(".github/workflows/check-claude-adapter.yml")
 
 
 def validate_contract() -> list[str]:
@@ -124,27 +123,6 @@ def validate_surfaces() -> list[str]:
     return errors
 
 
-def validate_workflow() -> list[str]:
-    try:
-        text = (ROOT / WORKFLOW).read_text(encoding="utf8")
-    except OSError as error:
-        return [f"Claude adapter workflow is missing: {error}"]
-    required = (
-        "persist-credentials: false",
-        "python3 .claude/check_adapter.py",
-        "python3 -m unittest discover -s .claude -p 'test_*.py' --verbose",
-        "python3 .github/scripts/check_ai_config.py --scope adapters",
-    )
-    errors = [
-        f"Claude adapter workflow is missing: {item}"
-        for item in required
-        if item not in text
-    ]
-    if "branches:" in text:
-        errors.append("Claude adapter workflow must not be restricted to one branch")
-    return errors
-
-
 def validate() -> list[str]:
     return [
         *validate_contract(),
@@ -152,7 +130,6 @@ def validate() -> list[str]:
         *validate_skills(),
         *validate_settings(),
         *validate_surfaces(),
-        *validate_workflow(),
     ]
 
 

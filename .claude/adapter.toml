@@ -8,7 +8,6 @@ live_smoke = ".claude/SMOKE.md"
 live_evidence = ".claude/live-smoke-evidence.toml"
 boundary_signature = "adapter-to-core-only/v1"
 external_owned_paths = [
-  ".github/workflows/check-claude-adapter.yml",
   "CLAUDE.md",
   "keyless-python/CLAUDE.md",
   "keyless-rust/CLAUDE.md",
