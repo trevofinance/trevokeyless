@@ -44,6 +44,8 @@ jobs:
           cache: npm
           cache-dependency-path: keyless-ts/package-lock.json
       - name: Run reusable TypeScript checks
+        env:
+          npm_config_engine_strict: 'true'
         run: python3 .github/scripts/run_checks.py ts
 
       - name: Audit dependencies
