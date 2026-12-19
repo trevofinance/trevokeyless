@@ -19,8 +19,9 @@ expect_documents = ["docs/conformance.md", "docs/conformance-schema.md", "docs/c
 name = "AI configuration"
 mode = "review"
 paths = [".agents/ai-config.toml", ".github/workflows/agent-config.yml"]
-concerns = ["ai-config"]
+task = "review provider adapter configuration"
 expect_scopes = ["root"]
+expect_concerns = ["ai-config"]
 expect_documents = ["docs/AI-CONFIG.md", "docs/ai-config/ADAPTERS.md", "docs/ai-config/VALIDATION.md"]
 
 [[fixture]]

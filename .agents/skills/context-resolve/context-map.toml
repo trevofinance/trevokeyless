@@ -41,7 +41,7 @@ documents = ["docs/cross-language-contracts.md", "docs/conformance.md", "docs/co
 
 [[concern]]
 id = "ai-config"
-keywords = ["agent config", "ai config", "provider adapter", "codex", "claude", "gemini"]
+keywords = ["agent config", "ai config", "provider adapter", "codex", "claude"]
 documents = ["docs/AI-CONFIG.md", "docs/ai-config/PROFILES.md", "docs/ai-config/CONTEXT-RESOLUTION.md", "docs/ai-config/SKILLS-AND-DELEGATION.md", "docs/ai-config/ADAPTERS.md", "docs/ai-config/VALIDATION.md"]
 
 [[concern]]

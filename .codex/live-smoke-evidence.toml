@@ -2,7 +2,7 @@ schema_version = 1
 adapter = "codex"
 client_version = "codex-cli 0.179.0"
 recorded_at = "2026-12-19"
-input_digest = "sha256:7ab62175c8cb79b52d880779916b0081cfe89164ac6883a7bf7d59de95230a51"
+input_digest = "sha256:dd7debdcb200d95225113d1f9c89151b166b93085992d299f86d4cd313159d96"
 
 [probe.root_context]
 result = "NOT_RUN"
