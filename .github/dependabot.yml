@@ -35,11 +35,8 @@ updates:
         patterns:
           - "*"
 
-  # requirements-dev.txt is a pip-compile lock, and pip-compile's output depends on the
-  # interpreter that produced it. Dependabot regenerates the lock itself, so it must use the
-  # same interpreter as the CI drift check (check-python.yml), or every dependency PR would
-  # arrive with a lock CI immediately regenerates differently — and fail on arrival. Both
-  # read keyless-python/.python-version; Dependabot's pip updater honours that file.
+  # Both requirements*.txt locks are produced by pip-compile. Dependabot and the
+  # check-python drift step share the compilation interpreter in keyless-python/.python-version.
   - package-ecosystem: "pip"
     directory: "/keyless-python"
     schedule:

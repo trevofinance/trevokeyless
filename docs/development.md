@@ -49,6 +49,19 @@ Chromium runtime checks require a once-per-host Playwright installation. The bun
 Hermes executable targets x64; another architecture supplies `HERMES_BINARY`. CI adds
 platform and artifact checks beyond the reusable local sets.
 
+## Python dependency audits
+
+`requirements-dev.txt` supplies the test and packaging tools on Python 3.10–3.14.
+`requirements-audit.txt` runs on Python 3.12 in a separate environment because the
+auditor's patched filelock dependency requires Python 3.11 or later. The per-change and
+weekly workflows audit both committed locks, including the auditor's dependencies.
+
+```console
+python3.12 -m venv /tmp/trevokeyless-audit
+/tmp/trevokeyless-audit/bin/python -m pip install --require-hashes -r keyless-python/requirements-audit.txt
+/tmp/trevokeyless-audit/bin/python .github/scripts/audit_python_dependencies.py
+```
+
 ## AI configuration
 
 The deterministic neutral owner is:

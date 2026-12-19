@@ -72,20 +72,15 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
-          # The interpreter the hash-pinned lock was compiled with — read from the same
-          # file as check-python.yml and publish-python.yml, so an interpreter bump
-          # cannot leave this weekly job installing a lock compiled for another Python.
+          # Use the interpreter shared by lock compilation and the per-change audit.
           python-version-file: keyless-python/.python-version
-      - name: Install dev requirements
+          cache: pip
+          cache-dependency-path: keyless-python/requirements-audit.txt
+      - name: Audit both Python dependency locks
         run: |
-          cd keyless-python
-          python -m pip install --require-hashes -r requirements-dev.txt
-      - name: Audit dependencies
-        run: |
-          cd keyless-python
-          # Requirement mode audits exactly the committed lock, independent of packages
-          # preinstalled by the runner image or setup-python.
-          pip-audit --disable-pip -r requirements-dev.txt
+          python -m venv "$RUNNER_TEMP/trevokeyless-audit"
+          "$RUNNER_TEMP/trevokeyless-audit/bin/python" -m pip install --require-hashes -r keyless-python/requirements-audit.txt
+          "$RUNNER_TEMP/trevokeyless-audit/bin/python" .github/scripts/audit_python_dependencies.py
 
       - name: Open an issue for the failure
         # always() + cancelled(): a job killed by timeout-minutes (or a manual

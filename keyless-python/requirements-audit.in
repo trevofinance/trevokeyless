@@ -1,0 +1,6 @@
+# Python 3.12 audit environment. CacheControl's patched filelock requires Python >=3.11.
+# Use pip-compile from the development lock on Python 3.12 to regenerate:
+#
+#   pip-compile --allow-unsafe --generate-hashes --strip-extras \
+#     --output-file=requirements-audit.txt requirements-audit.in
+pip-audit==2.10.1

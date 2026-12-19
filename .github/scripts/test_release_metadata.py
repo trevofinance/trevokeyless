@@ -145,10 +145,10 @@ class TestReleaseRepository(unittest.TestCase):
         repository = "trevofinance/trevokeyless"
         canonical = f"https://github.com/{repository}"
         stale = "https://github.com/previous-owner/trevokeyless"
-        read = RELEASE_METADATA.read
+        root = Path(RELEASE_METADATA.ROOT)
 
         def stale_read(path: str) -> str:
-            return read(path).replace(canonical, stale)
+            return (root / path).read_text(encoding="utf8").replace(canonical, stale)
 
         version = RELEASE_METADATA.version_assignment("keyless-rust/Cargo.toml")
         for package in ("rust", "python", "ts"):
@@ -159,7 +159,11 @@ class TestReleaseRepository(unittest.TestCase):
                 mock.patch.object(RELEASE_METADATA, "assert_conformance_fixture_fresh"),
                 mock.patch.dict(
                     "os.environ",
-                    {"GITHUB_REPOSITORY": repository, "GITHUB_REF_TYPE": "tag", "GITHUB_REF_NAME": f"{package}-v{version}"},
+                    {
+                        "GITHUB_REPOSITORY": repository,
+                        "GITHUB_REF_TYPE": "tag",
+                        "GITHUB_REF_NAME": f"{package}-v{version}",
+                    },
                     clear=True,
                 ),
                 self.assertRaisesRegex(AssertionError, "disagrees with repository metadata"),
