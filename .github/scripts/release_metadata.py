@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[2]
 # deliberately rejected instead of partially reimplementing the full SemVer grammar.
 STABLE_VERSION = re.compile(r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$")
 NODE_RANGE = ">=22.13.0"
-REPOSITORY = "https://github.com/trevo-finance/trevokeyless"
+REPOSITORY = "https://github.com/trevofinance/trevokeyless"
 # The install snippet in keyless-rust/README.md; the README ships inside the .crate, so a
 # stale version there is published to crates.io and docs.rs.
 RUST_README_DEPENDENCY = r'^(trevokeyless = \{ version = ")([^"]+)(")'
@@ -114,6 +114,8 @@ def assert_repository_metadata(package_json: dict[str, object]) -> None:
     }
     if actual != expected:
         raise AssertionError(f"repository metadata drifted: expected {expected}, got {actual}")
+    if f'Issues = "{REPOSITORY}/issues"' not in read("keyless-python/pyproject.toml").splitlines():
+        raise AssertionError("Python issue URL drifted")
     if package_json["bugs"]["url"] != f"{REPOSITORY}/issues":  # type: ignore[index]
         raise AssertionError("npm issue URL drifted")
 
@@ -275,12 +277,15 @@ def verify() -> None:
         raise AssertionError("package-lock.json Node engine range drifted")
     assert_node_floor_tested()
     assert_repository_metadata(package_json)
-    assert_conformance_fixture_fresh()
 
-    tag = os.environ.get("GITHUB_REF_NAME", "")
+    tag = "" if os.environ.get("GITHUB_REF_TYPE") == "branch" else os.environ.get("GITHUB_REF_NAME", "")
     for package, prefix in (("rust", "rust-v"), ("python", "python-v"), ("ts", "ts-v")):
         if not tag.startswith(prefix):
             continue
+        # Actions supplies the event repository independently of the checked-out files.
+        repository = os.environ.get("GITHUB_REPOSITORY")
+        if repository and REPOSITORY != f"https://github.com/{repository}":
+            raise AssertionError(f"release tag {tag} in {repository} disagrees with repository metadata {REPOSITORY}")
         if tag.removeprefix(prefix) != versions[package]:
             raise AssertionError(f"tag {tag} disagrees with {package} version {versions[package]}")
         if changelogs[package][0] != versions[package]:
@@ -288,6 +293,7 @@ def verify() -> None:
                 f"tag {tag} requires a {versions[package]} release heading in the {package} "
                 "changelog; move the [Unreleased] notes under it before tagging"
             )
+    assert_conformance_fixture_fresh()
     print("release metadata, repositories, conformance fixture, tag, and Node engines agree")
 
 

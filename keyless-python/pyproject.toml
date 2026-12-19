@@ -36,8 +36,8 @@ dependencies = []
 
 [project.urls]
 Homepage = "https://trevo.finance"
-Repository = "https://github.com/trevo-finance/trevokeyless.git"
-Issues = "https://github.com/trevo-finance/trevokeyless/issues"
+Repository = "https://github.com/trevofinance/trevokeyless.git"
+Issues = "https://github.com/trevofinance/trevokeyless/issues"
 
 
 [build-system]

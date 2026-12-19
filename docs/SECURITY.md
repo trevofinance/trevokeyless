@@ -66,7 +66,7 @@ verify that an artifact you install really was built here:
 
   ```
   curl -sLO https://static.crates.io/crates/trevokeyless/trevokeyless-X.Y.Z.crate
-  gh attestation verify trevokeyless-X.Y.Z.crate --repo trevo-finance/trevokeyless
+  gh attestation verify trevokeyless-X.Y.Z.crate --repo trevofinance/trevokeyless
   ```
 
 ## What this library does and does not guarantee

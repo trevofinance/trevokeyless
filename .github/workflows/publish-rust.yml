@@ -1,9 +1,9 @@
 # Publishes the trevokeyless crate to crates.io on a `rust-vX.Y.Z` tag.
 #
 # One-time registry setup (no long-lived token is stored): on crates.io, configure a
-# Trusted Publisher for the crate with repository `trevo-finance/trevokeyless` and
-# workflow `publish-rust.yml`; the job exchanges a GitHub OIDC token for a scoped
-# temporary publish token.
+# Trusted Publisher for the crate with repository `trevofinance/trevokeyless` and
+# workflow `publish-rust.yml` in environment `release`. The job exchanges a GitHub
+# OIDC token for a scoped temporary publish token.
 name: publish-rust
 
 on:

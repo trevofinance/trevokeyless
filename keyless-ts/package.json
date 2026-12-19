@@ -6,11 +6,11 @@
   "homepage": "https://trevo.finance",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/trevo-finance/trevokeyless.git",
+    "url": "git+https://github.com/trevofinance/trevokeyless.git",
     "directory": "keyless-ts"
   },
   "bugs": {
-    "url": "https://github.com/trevo-finance/trevokeyless/issues"
+    "url": "https://github.com/trevofinance/trevokeyless/issues"
   },
   "keywords": [
     "trevo",

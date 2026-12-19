@@ -1,9 +1,9 @@
 # Publishes @trevofinance/trevokeyless to npm on a `ts-vX.Y.Z` tag.
 #
 # One-time registry setup (no token is stored): on npmjs.com, configure a Trusted
-# Publisher for the package with repository `trevo-finance/trevokeyless` and workflow
-# `publish-ts.yml`. Publishing via trusted publishing requires npm >= 11.5 (bundled
-# with Node 24) and attaches provenance automatically.
+# Publisher for the package with repository `trevofinance/trevokeyless` and workflow
+# `publish-ts.yml` in environment `release`. Trusted publishing requires npm >= 11.5
+# (bundled with Node 24) and attaches provenance automatically.
 name: publish-ts
 
 on:
