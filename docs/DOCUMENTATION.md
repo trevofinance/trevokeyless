@@ -16,6 +16,8 @@ discovery and invocation mechanics stay in the relevant adapter.
 | `DECISIONS.md` | Accepted repository-specific bindings and non-goals |
 | Adapter README | Provider mechanics, limitations, and diagnosis only |
 
+## Provider-neutral semantics
+
 Canonical project prose remains meaningful without knowing the active provider. Shared
 documents must not import, link to, or require a concrete adapter. Adapter documentation
 may link toward shared content.

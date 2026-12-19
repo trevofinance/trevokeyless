@@ -7,8 +7,8 @@ type, and, for a subaccount, its number or name. The Trevo runtime establishes a
 to act for the Workspace and rejects direct signatures from keyless accounts.
 
 Decoding recovers the embedded identifiers. Workspace existence, issuer identity, and
-permission to act require separate evidence. See the
-[security model](https://github.com/trevo-finance/trevokeyless/blob/main/docs/security-model.md).
+permission to act require separate evidence. For vulnerability reporting, see the
+[security policy](https://github.com/trevofinance/trevokeyless/security/policy).
 
 ## Byte layout
 

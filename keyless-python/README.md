@@ -6,8 +6,8 @@ addresses for Workspace primary accounts, numbered subaccounts, and named subacc
 A **keyless address** is the SS58 representation of a 32-byte account ID derived from a
 Workspace ID, an account type, and, for a subaccount, a number or name. Decoding recovers
 the embedded identifiers. Workspace existence, issuer identity, and permission to act
-require separate evidence. See the
-[security model](https://github.com/trevo-finance/trevokeyless/blob/main/docs/security-model.md).
+require separate evidence. For vulnerability reporting, see the
+[security policy](https://github.com/trevofinance/trevokeyless/security/policy).
 
 ## Byte layout
 

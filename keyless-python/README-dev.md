@@ -1,5 +1,5 @@
 # Python development
 
-The canonical Python setup, gate commands, and typing notes are in the repository
-[development guide](../docs/development.md#python). Package-specific implementation
-constraints are in [AGENTS.md](AGENTS.md).
+Use the repository [named checks](../docs/development.md#named-sets) for local
+verification and the [Python implementation guide](../docs/python-implementation.md)
+for typing conventions.

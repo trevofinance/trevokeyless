@@ -4,10 +4,9 @@
 
 ## Checklist
 
-- [ ] **The one rule** (see
-      [contribution guide](https://github.com/trevo-finance/trevokeyless/blob/main/docs/CONTRIBUTING.md),
-      linked absolutely because relative links do not resolve from an instantiated PR
-      body): if this changes behaviour of
+- [ ] **The one rule** (see the contributing guide under
+      [Community standards](https://github.com/trevofinance/trevokeyless/community)):
+      if this changes behaviour of
       the encoding, decoding, classification, SS58 codec, or the shared error taxonomy, then the
       regenerated `conformance/vectors.json` **and** the matching changes to **all three**
       implementations (Rust, Python, TypeScript) are in *this* pull request.
