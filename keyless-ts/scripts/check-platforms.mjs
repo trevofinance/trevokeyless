@@ -35,7 +35,7 @@ const goldenAddress = "ttowKp8AmayDzZndoxrpir8aoWExipuzTu9WFEimiRp9XdH85";
 // a Uint8Array in String.fromCharCode(...nameBytes), Uint8Array.from(name, ...), and a per-byte
 // RegExp — none of which the NumberedSubaccount golden above exercises. decodeAccountId
 // (hex parsing, no SS58) is likewise never otherwise run outside Node. Both goldens are the
-// Rust source of truth's output for Primary 123 / name "Treasury-1".
+// Rust source of truth's output for Workspace ID 123 and name "Treasury-1".
 const goldenNamedSubaccountAddress =
   "ttowKp8Amr7CWoMKAJY3HB7jTYkNwtizyuK85oxmPzeH3EQzx";
 const goldenNamedSubaccountAccountId =

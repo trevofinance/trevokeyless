@@ -63,7 +63,7 @@ def _keyless_account(open_part: bytes) -> bytes:
     return open_part + checksum[len(open_part) :]
 
 
-# The Primary(123) account used by the shared golden vectors.
+# The Workspace primary account for Workspace ID 123 in the shared golden vectors.
 PRIMARY_123 = _keyless_account((123).to_bytes(4, byteorder="little") + b"\x01")
 
 
@@ -1472,8 +1472,7 @@ class TestErrorKindTaxonomyIsClosed(unittest.TestCase):
 
 
 class TestIdentifiersRequireAValue(unittest.TestCase):
-    """A forgotten argument must not silently mean Primary 0 — the one case that would
-    defeat the purpose of these validating types."""
+    """Require explicit arguments even when Workspace ID 0 and subaccount number 0 are valid."""
 
     def test_workspace_id_requires_an_argument(self) -> None:
         with self.assertRaises(TypeError):

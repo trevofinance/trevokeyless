@@ -86,7 +86,7 @@ function keylessAccount(openPart: Uint8Array): Uint8Array {
   return concatBytes(openPart, checksum.slice(openPart.length));
 }
 
-// The Primary(123) account used by the shared golden vectors.
+// The Workspace primary account for Workspace ID 123 in the shared golden vectors.
 const primary123 = keylessAccount(Uint8Array.of(123, 0, 0, 0, 1));
 
 /**

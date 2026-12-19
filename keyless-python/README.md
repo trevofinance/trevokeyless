@@ -281,7 +281,7 @@ import trevokeyless
 # implementations.
 assert trevokeyless.ACCOUNT_ID_LENGTH == 32       # bytes in an account id
 assert trevokeyless.ACCOUNT_NAME_LENGTH == 10     # UTF-8 bytes in a named subaccount name
-assert trevokeyless.U32_MAX == 4294967295         # largest Primary / numbered subaccount ID
+assert trevokeyless.U32_MAX == 4294967295         # largest Workspace ID or numbered subaccount ID
 assert trevokeyless.SS58_FORMAT_TREVO_ASSET_HUB == 5335  # the default SS58 format
 assert trevokeyless.SS58_MAX_ADDRESS_LENGTH == 50 # longest accepted SS58 address
 
@@ -377,10 +377,9 @@ Five `ValueError` subclasses carry structured details:
   `decode_address_with_format`, `is_keyless_address`, `decode_*_address`) when given a
   raw `0x` account id — the guidance to use the account-id entry point instead.
 
-The encoding functions validate their inputs: Primary and numbered subaccount IDs must be
-integers in the u32 range `[0, 4294967295]` (matching the `u32` identifiers of the
-on-chain encoding), and account names must be exactly `ACCOUNT_NAME_LENGTH` (10) **UTF-8
-bytes** from the set `0-9 a-z A-Z - #`. The length rule is the *byte* length, exactly as
+The encoders validate Workspace IDs and numbered subaccount IDs as integers from 0
+through 4294967295, inclusive. Account names must be exactly `ACCOUNT_NAME_LENGTH` (10)
+**UTF-8 bytes** from the set `0-9 a-z A-Z - #`. The length rule is the *byte* length, exactly as
 in the Rust implementation, which validates the raw name bytes; every allowed character
 is one-byte ASCII, so the accepted set is unchanged, but the rule decides which of the
 two `AccountNameError` kinds a rejected non-ASCII name gets: `"héllo12345"` (10

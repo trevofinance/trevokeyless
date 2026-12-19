@@ -743,7 +743,7 @@ def decode_workspace_primary_address(
     encoded_address: BlockchainAddress, *, ss58_format: SS58Format = SS58_FORMAT_TREVO_ASSET_HUB
 ) -> WorkspaceId:
     """
-    Decode an encoded Primary address.
+    Recover the Workspace ID from a Workspace primary SS58 address.
 
     Args:
         encoded_address (str): Encoded Workspace primary address.
@@ -769,14 +769,13 @@ def decode_workspace_primary_address(
 
 def decode_workspace_primary_account_id(account_id: BlockchainAccountId) -> WorkspaceId:
     """
-    Decode a raw Primary account id (the `0x` + 64 hex interchange form).
+    Recover the Workspace ID from a raw Workspace primary account ID.
 
-    The account-id counterpart of `decode_workspace_primary_address`, mirroring
-    `decode_workspace_primary_account` of the Rust implementation: it classifies the raw account
-    id (which carries no SS58 format) instead of an SS58 address.
+    The input represents the 32-byte account ID derived from the Workspace ID.
+    Mirrors `decode_workspace_primary_account` in Rust.
 
     Args:
-        account_id (str): The account id: `0x` followed by exactly 64 hex characters.
+        account_id (str): The raw account ID as `0x` followed by 64 hex characters.
 
     Returns:
         WorkspaceId: Decoded Workspace ID.

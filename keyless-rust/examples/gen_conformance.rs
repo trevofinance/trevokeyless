@@ -263,8 +263,8 @@ fn main() {
                 .iter()
                 .map(|name| (u32::MAX, AccountName::try_from(*name).unwrap())),
         )
-        // The Primary-id boundary on the NamedSubaccount layout: the boundary names above are all
-        // paired with u32::MAX, and 60 random draws essentially never produce 0.
+        // Cover both Workspace ID boundaries for named subaccounts. The boundary names
+        // above all use u32::MAX. Pair a separate name with Workspace ID 0.
         .chain(std::iter::once((
             0,
             AccountName::try_from("aa-zero#00").unwrap(),
