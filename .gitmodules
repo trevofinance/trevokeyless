@@ -1,0 +1,3 @@
+[submodule ".agents/vendor/trevo-code-policies"]
+	path = .agents/vendor/trevo-code-policies
+	url = git@github.com:trevofinance/trevo-code-policies.git

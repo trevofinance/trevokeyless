@@ -7,7 +7,7 @@ always_documents = ["AGENTS.md", "docs/AI-AGENT-GUIDE.md"]
 [[scope]]
 id = "root"
 root = "."
-patterns = ["AGENTS.md", "README.md", "docs/**", ".agents/**", ".github/**"]
+patterns = [".gitmodules", "AGENTS.md", "README.md", "docs/**", ".agents/**", ".github/**"]
 aliases = ["repository", "documentation", "agent configuration", "ai configuration", "ci"]
 documents = ["AGENTS.md", "docs/AI-AGENT-GUIDE.md", "docs/CONTRIBUTING.md"]
 
