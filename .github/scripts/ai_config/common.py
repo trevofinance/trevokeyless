@@ -15,6 +15,17 @@ SKILL_FIELD = re.compile(r"([a-z][a-z0-9_-]*):(?: +(\S.*))?")
 SKILL_METADATA_FIELD = re.compile(r"""  ([a-z][a-z0-9_-]*): +(?P<quote>["']?)([a-z][a-z0-9-]*)(?P=quote)""")
 
 
+def git(root: Path, *arguments: str, data: bytes | None = None) -> subprocess.CompletedProcess[bytes]:
+    return subprocess.run(  # noqa: S603
+        ["git", "--no-optional-locks", *arguments],
+        cwd=root,
+        input=data,
+        capture_output=True,
+        check=False,
+        env={**os.environ, "GIT_NO_LAZY_FETCH": "1", "GIT_NO_REPLACE_OBJECTS": "1"},
+    )
+
+
 def load_toml(path: Path, label: str) -> tuple[dict[str, Any] | None, list[str]]:
     try:
         with path.open("rb") as handle:

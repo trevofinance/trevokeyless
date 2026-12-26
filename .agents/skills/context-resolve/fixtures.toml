@@ -22,7 +22,7 @@ paths = [".gitmodules", ".agents/ai-config.toml", ".github/workflows/agent-confi
 task = "review provider adapter configuration"
 expect_scopes = ["root"]
 expect_concerns = ["ai-config"]
-expect_documents = ["docs/AI-CONFIG.md", "docs/ai-config/ADAPTERS.md", "docs/ai-config/VALIDATION.md"]
+expect_documents = [".agents/vendor/trevo-code-policies/ai-policies/AI-CONFIG.md", ".agents/vendor/trevo-code-policies/ai-policies/policies/ADAPTERS.md", ".agents/vendor/trevo-code-policies/ai-policies/policies/VALIDATION.md"]
 
 [[fixture]]
 name = "installed adapter anchor"
@@ -31,7 +31,7 @@ paths = [".fixture-adapter/check_adapter.py"]
 adapter_roots = [".fixture-adapter"]
 expect_scopes = ["root"]
 expect_concerns = ["ai-config"]
-expect_documents = ["docs/AI-CONFIG.md", "docs/ai-config/ADAPTERS.md"]
+expect_documents = [".agents/vendor/trevo-code-policies/ai-policies/AI-CONFIG.md", ".agents/vendor/trevo-code-policies/ai-policies/policies/ADAPTERS.md"]
 
 [[fixture]]
 name = "pathless release"
@@ -40,3 +40,19 @@ task = "prepare package release metadata"
 expect_scopes = ["root"]
 expect_concerns = ["release"]
 expect_documents = ["docs/versioning.md", "docs/RELEASING.md"]
+
+[[fixture]]
+name = "workdir policy by task"
+mode = "understand"
+task = "select an approved workdir for diagnostics"
+expect_scopes = ["root"]
+expect_concerns = ["workdir"]
+expect_documents = [".agents/vendor/trevo-code-policies/general-policies/workdir/WORKDIR-POLICY.md"]
+
+[[fixture]]
+name = "workdir policy by path"
+mode = "docs"
+paths = [".agents/vendor/trevo-code-policies/general-policies/workdir/WORKDIR-POLICY.md"]
+expect_scopes = ["root"]
+expect_concerns = ["workdir"]
+expect_documents = [".agents/vendor/trevo-code-policies/general-policies/workdir/WORKDIR-POLICY.md"]

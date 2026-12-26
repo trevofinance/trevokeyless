@@ -2,7 +2,7 @@ schema_version = 1
 adapter = "codex"
 client_version = "UNAVAILABLE"
 recorded_at = "2026-12-26"
-input_digest = "sha256:636ab6a4a2274a569200d3af0a0c58f267acdbdb52c18baeff7b77e46417fff3"
+input_digest = "sha256:603cd046e113aad5821c8f7dc7ebe1018bfed35eb767302d224750483b5bbbd6"
 
 [probe.root_context]
 result = "NOT_RUN"

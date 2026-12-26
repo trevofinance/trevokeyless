@@ -44,11 +44,16 @@ class PatchIsolationTests(unittest.TestCase):
             git(root, "commit", "-m", "base")
             git(Path(directory), "clone", os.fspath(root), os.fspath(checkout))
             write(root / "tracked.txt", "changed\n")
+            write(root / "staged.txt", "staged\n")
+            git(root, "add", "staged.txt")
             write(root / "pending.txt", "pending\n")
 
             self.assertEqual(overlay_working_patch(root, checkout), [])
             self.assertEqual((checkout / "tracked.txt").read_text(), "changed\n")
+            self.assertEqual((checkout / "staged.txt").read_text(), "staged\n")
             self.assertEqual((checkout / "pending.txt").read_text(), "pending\n")
+            (checkout / "tracked.txt").write_text("different base\n")
+            self.assertIn("could not apply the tracked working patch", overlay_working_patch(root, checkout)[0])
 
     def test_adapter_removal_preserves_neutral_files(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

@@ -9,6 +9,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 from .common import load_toml, normalized_path, repository_paths
+from .policy_tree import POLICY_PATH, indexed_policy_pin
 
 LIVE_RESULTS = {"PASS", "FAIL", "NOT_RUN", "INDETERMINATE"}
 PROBES = {"root_context", "nested_context", "portable_skill"}
@@ -54,6 +55,11 @@ def evidence_digest(
     document: dict[str, Any],
 ) -> str:
     digest = hashlib.sha256()
+    if (pin := indexed_policy_pin(root)) is not None:
+        digest.update(POLICY_PATH.as_posix().encode())
+        digest.update(b"\0gitlink\0")
+        digest.update(pin.encode("ascii"))
+        digest.update(b"\0")
     for relative in selected_inputs(root, adapter_root, document):
         path = root / relative
         digest.update(relative.as_posix().encode())

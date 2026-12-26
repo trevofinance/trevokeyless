@@ -2,7 +2,7 @@ schema_version = 1
 adapter = "claude"
 client_version = "UNAVAILABLE"
 recorded_at = "2026-12-26"
-input_digest = "sha256:53dd5c16739083b7754afd6eaba2e1f1eb485c73f962a6862d9caefc5628ff6f"
+input_digest = "sha256:d9f578e69676d1e6c753a719f73f551977686766561bed480965058c4ce6ffff"
 
 [probe.root_context]
 result = "NOT_RUN"

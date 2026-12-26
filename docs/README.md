@@ -14,7 +14,7 @@ repository-wide details:
 - [Development](development.md) — local gates, verification selection, and CI overview.
 - [AI configuration architecture](ai-configuration.md) — provider-neutral ownership,
   adapter boundaries, and validation.
-- [AI agent guide](AI-AGENT-GUIDE.md), [configuration policy](AI-CONFIG.md), and
+- [AI agent guide](AI-AGENT-GUIDE.md), [configuration policy](../.agents/vendor/trevo-code-policies/ai-policies/AI-CONFIG.md), and
   [repository decisions](DECISIONS.md).
 - Package implementation ownership for [Rust](rust-implementation.md),
   [Python](python-implementation.md), and [TypeScript](typescript-implementation.md).
@@ -26,3 +26,5 @@ repository-wide details:
 
 Package-specific installation, APIs, and executable examples remain in each package's
 `README.md` because those files ship to crates.io, PyPI, and npm.
+
+The [gate operator guide](run-gates.md) covers local execution. The [policy gap register](policy-gaps.md) records accepted exceptions.

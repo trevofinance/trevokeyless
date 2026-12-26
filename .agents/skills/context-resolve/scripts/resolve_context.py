@@ -79,7 +79,9 @@ def resolve(config: dict, *, mode: str, paths: list[str], task: str,
 
     selected_concerns = {value.lower().replace("_", "-") for value in concerns}
     for concern_id, entry in concern_entries.items():
-        if any(keyword.lower() in lowered_task for keyword in entry.get("keywords", [])):
+        if any(keyword.lower() in lowered_task for keyword in entry.get("keywords", [])) or any(
+            matches(path, pattern) for path in normalized_paths for pattern in entry.get("paths", [])
+        ):
             selected_concerns.add(concern_id)
     if adapter_paths:
         selected_concerns.add("ai-config")

@@ -3,6 +3,7 @@
 `.github/scripts/run_checks.py` is the executable owner for reusable local check
 selection, command bodies, and ordering. Workflows own matrix-only platform, packaging,
 audit, and publication gates; they consume the executable owner for shared sets.
+Use the [operator guide](run-gates.md) for checkout and invocation instructions.
 
 ## Named sets
 
@@ -56,10 +57,12 @@ platform and artifact checks beyond the reusable local sets.
 auditor's patched filelock dependency requires Python 3.11 or later. The per-change and
 weekly workflows audit both committed locks, including the auditor's dependencies.
 
-```console
-python3.12 -m venv /tmp/trevokeyless-audit
-/tmp/trevokeyless-audit/bin/python -m pip install --require-hashes -r keyless-python/requirements-audit.txt
-/tmp/trevokeyless-audit/bin/python .github/scripts/audit_python_dependencies.py
+```bash
+audit_dir="$(mktemp -d "$WORKDIR/keyless-audit.XXXXXXXX")"
+python3.12 -m venv "$audit_dir/venv"
+TMPDIR="$audit_dir" PIP_CACHE_DIR="$WORKDIR/cache/trevokeyless/pip" \
+  "$audit_dir/venv/bin/python" -m pip install --require-hashes -r keyless-python/requirements-audit.txt
+TMPDIR="$audit_dir" "$audit_dir/venv/bin/python" -B .github/scripts/audit_python_dependencies.py
 ```
 
 ## AI configuration
@@ -67,18 +70,25 @@ python3.12 -m venv /tmp/trevokeyless-audit
 The deterministic neutral owner is:
 
 ```console
-python3 .github/scripts/check_ai_config.py --scope core
+python3 -B .github/scripts/check_ai_config.py --scope core
 ```
+
+Initialize the policy submodule as described in the
+[root router](../AGENTS.md#prepare-the-checkout-before-launching-an-agent).
+Core verifies the policy checkout against the indexed gitlink and checks the
+required AI inventory, frontmatter and links.
 
 GitHub CI runs the core check and `--scope secrets` to scan AI configuration for secret
 or transcript material. Run `--scope adapters` locally for installed adapter contracts or
-`--scope all` for the combined local verdict. The combined verdict also overlays the
-complete working patch into an isolated Git worktree, removes every installed adapter and
-its external shims, and reruns core validation. Run repository-script unit tests through the
+`--scope all --workdir "$WORKDIR"` for the combined local verdict. Use the standing approved
+absolute workdir outside Git repositories. The combined check prepares an isolated checkout
+from local Git objects, applies tracked and non-ignored untracked changes, checks out the
+indexed policy pin, removes installed adapters and their external shims, and reruns core.
+Run repository-script unit tests through the
 `scripts` set. Each adapter's README gives its local static and mutation checks and its
 live-smoke procedure.
 Live records are required even when a probe cannot run: use `NOT_RUN` with a concise reason.
-Each record's SHA-256 input binding covers canonical routers and skills plus the adapter's
+Each record's SHA-256 input binding covers the policy gitlink, canonical routers and skills plus the adapter's
 manifest, mechanics, smoke procedure, and external shims. Changing any input makes
 the record stale until it is deliberately refreshed.
 
@@ -90,5 +100,6 @@ the record stale until it is deliberately refreshed.
   the shared cross set.
 - `fuzz.yml` consumes `.github/scripts/run_fuzz.py` for pinned fuzz mechanics.
 - `check-docs.yml` covers generated freshness, links, release metadata, skills, and AI
-  configuration.
+  configuration. Its direct and reusable jobs require read access to the private
+  policy repository. The default checkout token is scoped to the Keyless repository.
 - Publish workflows re-run package, docs, and differential gates before external action.

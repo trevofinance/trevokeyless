@@ -3,6 +3,18 @@
 These instructions are provider-neutral. A nested `AGENTS.md` identifies package scope;
 canonical implementation detail lives in the documents selected by the shared resolver.
 
+## Prepare the checkout before launching an agent
+
+From the Keyless repository root, initialize the shared policy package at its gitlink.
+
+```sh
+git submodule update --init --checkout -- .agents/vendor/trevo-code-policies
+```
+
+Read the [working directory policy](.agents/vendor/trevo-code-policies/general-policies/workdir/WORKDIR-POLICY.md) before the first auxiliary write.
+Use the operator's standing workdir. Ask for an absolute path once if the operator
+has yet to designate one.
+
 ## Resolve context before acting
 
 Read `.agents/skills/context-resolve/SKILL.md` completely and run its resolver for every
@@ -14,7 +26,9 @@ scope expands. Stop on an unknown path, concern, or unresolved scope.
 
 This repository contains Rust, Python, and TypeScript implementations of Trevo keyless
 account encoding. Rust is the behavioral source of truth; the shared conformance fixture
-keeps all three implementations in lockstep.
+keeps all three implementations in lockstep. Keyless is a shared utility outside
+the application levels. The Rust, Python and TypeScript package directories are
+separate launch roots with their own `AGENTS.md`.
 
 Task authority controls whether work is authoring or review-only. Tool availability does
 not expand that authority. Review-only work may create diagnostic artifacts but must use
@@ -59,6 +73,7 @@ through the host when possible; otherwise read its `SKILL.md` completely and fol
 
 ## Verification
 
+Use the [operator guide](docs/run-gates.md) for the [runner](.github/scripts/run_checks.py).
 Select checks from `docs/development.md` and the applicable skill based on the actual
 blast radius. Run independent leaf checks separately when practical. Report only commands
 actually executed and results actually observed; identify every skipped check and reason.

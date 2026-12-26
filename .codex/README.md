@@ -13,11 +13,14 @@ trust, and host settings can override those preferences.
 The adapter manifest records native context, skill, and delegation outcomes without
 duplicating any behavioral workflow.
 
+Follow the [checkout preparation in the root router](../AGENTS.md#prepare-the-checkout-before-launching-an-agent)
+before starting a client or running these checks.
+
 Validate from the repository root:
 
 ```console
 python3 .codex/check_adapter.py
-python3 -m unittest discover -s .codex -p 'test_*.py' --verbose
+TMPDIR="$WORKDIR" python3 -B -m unittest discover -s .codex -p 'test_*.py' --verbose
 python3 .github/scripts/check_ai_config.py --scope adapters
 ```
 

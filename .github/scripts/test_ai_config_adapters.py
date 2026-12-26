@@ -11,6 +11,7 @@ import tomllib
 from ai_config.adapters import Adapter, validate_adapters
 from ai_config.boundaries import validate_boundaries
 from ai_config.evidence import evidence_digest
+from ai_config.policy_tree import POLICY_PATH
 
 MANIFEST = """schema_version = 1
 id = "demo"
@@ -107,6 +108,17 @@ summary = "Client unavailable."
             (root / ".demo/SMOKE.md").write_text("changed procedure\n")
             _, errors = validate_adapters(root)
         self.assertTrue(any("live evidence is stale" in error for error in errors))
+
+    def test_adapter_cannot_claim_shared_policy_package(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.create_adapter(root)
+            (root / POLICY_PATH).mkdir(parents=True)
+            (root / ".demo/adapter.toml").write_text(
+                MANIFEST.replace("external_owned_paths = []", f'external_owned_paths = ["{POLICY_PATH}"]')
+            )
+            _, errors = validate_adapters(root)
+        self.assertTrue(any("cannot own shared policy paths" in error for error in errors))
 
 
 if __name__ == "__main__":
