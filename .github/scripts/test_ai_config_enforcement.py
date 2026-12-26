@@ -66,6 +66,20 @@ class PatchIsolationTests(unittest.TestCase):
             self.assertFalse((root / "DEMO.md").exists())
             self.assertTrue((root / "AGENTS.md").is_file())
 
+    def test_adapter_removal_does_not_follow_a_linked_directory(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            checkout = base / "checkout"
+            checkout.mkdir()
+            other = base / "other"
+            protected = other / "DEMO.md"
+            write(protected, "leave this file intact\n")
+            (checkout / "linked").symlink_to(other, target_is_directory=True)
+            adapter = Adapter(PurePosixPath(".demo"), "demo", {"external_owned_paths": ["linked/DEMO.md"]})
+            with self.assertRaisesRegex(ValueError, "adapter path through a symlink"):
+                remove_adapters(checkout, [adapter])
+            self.assertEqual(protected.read_text(), "leave this file intact\n")
+
 
 class SecretBoundaryTests(unittest.TestCase):
     def test_safe_ai_configuration_is_accepted(self) -> None:

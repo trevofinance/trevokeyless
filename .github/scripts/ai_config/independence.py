@@ -15,6 +15,7 @@ from .policy_tree import POLICY_PATH, POLICY_URL, overrides_policy_path, require
 
 
 def copy_untracked(root: Path, checkout: Path) -> list[str]:
+    checkout = checkout.resolve()
     result = git(root, "ls-files", "--others", "--exclude-standard", "-z")
     if result.returncode:
         return ["core independence could not enumerate untracked working-patch files"]
@@ -75,6 +76,8 @@ def adapter_owned_paths(adapter: Adapter) -> tuple[PurePosixPath, ...]:
 
 def remove_path(root: Path, relative: PurePosixPath) -> None:
     path = root / relative
+    if path.parent.resolve() != path.parent:
+        raise ValueError(f"core independence cannot remove an adapter path through a symlink: {relative}")
     if path.is_symlink() or path.is_file():
         path.unlink()
     elif path.is_dir():
