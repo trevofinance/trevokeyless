@@ -1,17 +1,17 @@
 schema_version = 1
 adapter = "codex"
-client_version = "codex-cli 0.179.0"
-recorded_at = "2026-12-19"
-input_digest = "sha256:dd7debdcb200d95225113d1f9c89151b166b93085992d299f86d4cd313159d96"
+client_version = "UNAVAILABLE"
+recorded_at = "2026-12-26"
+input_digest = "sha256:603cd046e113aad5821c8f7dc7ebe1018bfed35eb767302d224750483b5bbbd6"
 
 [probe.root_context]
 result = "NOT_RUN"
-summary = "The root session probe was not repeated after the adapter's CI workflow was removed."
+summary = "No fresh authenticated client session was run for this configuration."
 
 [probe.nested_context]
 result = "NOT_RUN"
-summary = "The nested session probe was not repeated after the adapter's CI workflow was removed."
+summary = "No fresh authenticated client session was run for this configuration."
 
 [probe.portable_skill]
 result = "NOT_RUN"
-summary = "The portable skill probe was not repeated after the adapter's CI workflow was removed."
+summary = "No fresh authenticated client session was run for this configuration."

@@ -8,25 +8,33 @@ import re
 import subprocess
 import sys
 from pathlib import Path, PurePosixPath
+from urllib.parse import unquote, urlsplit
 
+from .boundaries import collapse
 from .common import frontmatter, load_toml, repository_paths, run_python_help
 from .evaluations import validate_evaluations
+from .policy_tree import POLICY_PATH, verified_policy_files
 
-POLICY_HASHES = {
-    "docs/AI-CONFIG.md": "30109273a45c558878f8d06574a51a5b736e17a3b28b9eb2ddd92d3ce5ee36c6",
-    "docs/ai-config/ADAPTERS.md": "9417699d9cb78bc48aea8cce48e095d6b94d77578d32d12a8e65801bc3068ac7",
-    "docs/ai-config/CONTEXT-RESOLUTION.md": "c42c4ce9d32838fc1529d7b3599705fe522d5711d8229e26f373826ff114bfab",
-    "docs/ai-config/MIGRATION.md": "e0291c35772dc96dc8360207c11b38f27dea6cfebcc8fe941ecd9b3831bf30cb",
-    "docs/ai-config/PROFILES.md": "66de72510bfcc734fd0e1f6b0f0361cd3993e574894377002b2194c6dc567c34",
-    "docs/ai-config/REFERENCES.md": "083f58477078ca138e5b585c844f75a35b8cab08df0de8cdbf051a3fdca7c77c",
-    "docs/ai-config/SKILLS-AND-DELEGATION.md": "1bb915bebf4d0f17de91e18dea2a1ce50e7f3deecf195b600a8c34b47c463801",
-    "docs/ai-config/TEMPLATES.md": "8e336bd7bfbc675d21ba87c95828ebd13824c308a3d1fa8ab753bc2ebccb0ec1",
-    "docs/ai-config/VALIDATION.md": "8d53799d5d12ee8acb79d5ac83068763a0459f712f6fd946b7d0c23c04ac8739",
+AI_ENTRY = POLICY_PATH / "ai-policies/AI-CONFIG.md"
+AI_COMPANIONS = {
+    AI_ENTRY.parent / "policies" / name
+    for name in (
+        "ADAPTERS.md",
+        "CONTEXT-RESOLUTION.md",
+        "MIGRATION.md",
+        "PROFILES.md",
+        "REFERENCES.md",
+        "SKILLS-AND-DELEGATION.md",
+        "TEMPLATES.md",
+        "VALIDATION.md",
+    )
 }
+POLICY_LINK = re.compile(r"\[[^\]\n]*\]\(([^)\s]+)\)")
+HEADING = re.compile(r"(?m)^#{1,6} +(.+)$")
 EXPECTED_MANIFEST = {
     "schema_version": 1,
     "policy_bundle": "provider-neutral-ai-config",
-    "policy_version": "3.0.0",
+    "policy_version": "6.0.0",
     "bootstrap_profile": "canonical-router",
     "authority_profile": "review-only-behavioral",
     "delegation_profile": "skill-centered",
@@ -81,15 +89,68 @@ CONDITIONAL_SURFACES = (
 )
 
 
-def validate_policy(root: Path) -> list[str]:
+def heading_ids(body: str) -> set[str]:
+    ids: set[str] = set()
+    for heading in HEADING.findall(body):
+        slug = re.sub(r"[^\w -]", "", heading.lower()).replace(" ", "-")
+        unique = slug
+        index = 0
+        while unique in ids:
+            index += 1
+            unique = f"{slug}-{index}"
+        ids.add(unique)
+    return ids
+
+
+def validate_policy_links(documents: dict[PurePosixPath, str]) -> list[str]:
     errors: list[str] = []
-    for relative, expected in POLICY_HASHES.items():
-        path = root / relative
-        if not path.is_file():
-            errors.append(f"immutable policy file is missing: {relative}")
-        elif hashlib.sha256(path.read_bytes()).hexdigest() != expected:
-            errors.append(f"immutable policy file changed: {relative}")
+    anchors = {path: heading_ids(body) for path, body in documents.items()}
+    for path, body in documents.items():
+        for link in POLICY_LINK.findall(body):
+            parsed = urlsplit(link)
+            if parsed.scheme or parsed.netloc:
+                continue
+            reference = PurePosixPath(unquote(parsed.path))
+            target = collapse(path.parent / reference) if parsed.path else path
+            if reference.is_absolute() or target is None or target not in anchors:
+                errors.append(f"AI policy link leaves the required inventory ({link}): {path}")
+            elif parsed.fragment and unquote(parsed.fragment) not in anchors[target]:
+                errors.append(f"AI policy link has no matching heading ({link}): {path}")
     return errors
+
+
+def validate_policy(root: Path) -> list[str]:
+    files, errors = verified_policy_files(root)
+    if errors:
+        return errors
+    required = {AI_ENTRY, *AI_COMPANIONS}
+    ai_files = {path for path in files if path.is_relative_to(AI_ENTRY.parent)}
+    if ai_files != required:
+        return [
+            "pinned AI policy inventory does not match the nine required files "
+            f"(missing: {', '.join(map(str, sorted(required - ai_files))) or 'none'}; "
+            f"unexpected: {', '.join(map(str, sorted(ai_files - required))) or 'none'})"
+        ]
+
+    documents: dict[PurePosixPath, str] = {}
+    for relative in sorted(required):
+        try:
+            parsed = frontmatter(root / relative)
+        except (OSError, ValueError) as error:
+            errors.append(f"cannot read AI policy frontmatter: {relative}: {error}")
+            continue
+        expected = {
+            "policy_bundle": EXPECTED_MANIFEST["policy_bundle"],
+            "policy_version": EXPECTED_MANIFEST["policy_version"],
+            "status": "non-normative" if relative.name == "TEMPLATES.md" else "normative",
+            "owner": "self" if relative == AI_ENTRY else AI_ENTRY.name,
+            "document_kind": "provider-comparative-meta",
+        }
+        if parsed is None or parsed[0] != expected:
+            errors.append(f"AI policy frontmatter does not match the selected bundle and owner: {relative}")
+        else:
+            documents[relative] = parsed[1]
+    return [*errors, *validate_policy_links(documents)]
 
 
 def validate_manifest(root: Path) -> list[str]:
@@ -141,6 +202,8 @@ def validate_references(root: Path, paths: tuple[PurePosixPath, ...]) -> list[st
         if path.name == "AGENTS.md" or (path.parts[:2] == (".agents", "skills") and path.name == "SKILL.md")
     ]
     for source in sources:
+        if not (root / source).is_file():
+            continue
         for match in CODE_REFERENCE.finditer((root / source).read_text(encoding="utf8")):
             reference = skill_reference(source, match.group(1))
             if reference is not None and not (root / reference).exists():
@@ -243,7 +306,10 @@ def validate_resolver(root: Path) -> list[str]:
 def validate_repository_binding(root: Path) -> list[str]:
     errors: list[str] = []
     for relative in STALE_SURFACES:
-        text = (root / relative).read_text(encoding="utf8")
+        path = root / relative
+        if not path.is_file():
+            continue
+        text = path.read_text(encoding="utf8")
         for term in STALE_TERMS:
             if term in text:
                 errors.append(f"repository-owned AI configuration contains stale reference term ({term}): {relative}")
@@ -257,11 +323,8 @@ def validate_repository_binding(root: Path) -> list[str]:
 def validate_duplicate_documents(root: Path) -> list[str]:
     digests: dict[str, str] = {}
     errors: list[str] = []
-    excluded = set(POLICY_HASHES)
     for path in sorted((root / "docs").glob("*.md")):
         relative = path.relative_to(root).as_posix()
-        if relative in excluded:
-            continue
         normalized = re.sub(r"\s+", " ", path.read_text(encoding="utf8")).strip().lower()
         digest = hashlib.sha256(normalized.encode()).hexdigest()
         if digest in digests:

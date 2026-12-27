@@ -1,12 +1,13 @@
 # AI agent guide
 
-This is the operational entry point for AI-assisted work. [AI-CONFIG.md](AI-CONFIG.md)
+This is the operational entry point for AI-assisted work. [AI-CONFIG.md](../.agents/vendor/trevo-code-policies/ai-policies/AI-CONFIG.md)
 and its immutable companions define cross-provider policy; [DECISIONS.md](DECISIONS.md)
 records this repository's selected profiles and bindings.
 
 ## Starting work
 
-1. Inspect the worktree and preserve unrelated changes.
+1. Follow the [root router's startup instructions](../AGENTS.md#prepare-the-checkout-before-launching-an-agent).
+   Inspect the worktree and preserve unrelated changes.
 2. Read `.agents/skills/context-resolve/SKILL.md` and resolve every touched or proposed
    path in the intended work mode.
 3. Read every mandatory document and re-resolve whenever paths, concerns, or mode expand.
@@ -64,8 +65,8 @@ client state stay untracked.
 ## Git and commits
 
 Stay in the active worktree. Stage explicit paths only and inspect the staged diff before
-committing. One logical task gets one commit with an imperative title of at most 70
-characters. Creating or pushing tags, publishing packages, merging pull requests, and
+committing. Keep each commit focused on one logical change, with an imperative title of at most
+70 characters. Creating or pushing tags, publishing packages, merging pull requests, and
 other external mutations require separate explicit authority.
 
 ## Maintaining configuration

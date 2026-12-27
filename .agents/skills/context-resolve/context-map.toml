@@ -7,7 +7,7 @@ always_documents = ["AGENTS.md", "docs/AI-AGENT-GUIDE.md"]
 [[scope]]
 id = "root"
 root = "."
-patterns = ["AGENTS.md", "README.md", "docs/**", ".agents/**", ".github/**"]
+patterns = [".gitmodules", "AGENTS.md", "README.md", "docs/**", ".agents/**", ".github/**"]
 aliases = ["repository", "documentation", "agent configuration", "ai configuration", "ci"]
 documents = ["AGENTS.md", "docs/AI-AGENT-GUIDE.md", "docs/CONTRIBUTING.md"]
 
@@ -42,7 +42,7 @@ documents = ["docs/cross-language-contracts.md", "docs/conformance.md", "docs/co
 [[concern]]
 id = "ai-config"
 keywords = ["agent config", "ai config", "provider adapter", "codex", "claude"]
-documents = ["docs/AI-CONFIG.md", "docs/ai-config/PROFILES.md", "docs/ai-config/CONTEXT-RESOLUTION.md", "docs/ai-config/SKILLS-AND-DELEGATION.md", "docs/ai-config/ADAPTERS.md", "docs/ai-config/VALIDATION.md"]
+documents = [".agents/vendor/trevo-code-policies/ai-policies/AI-CONFIG.md", ".agents/vendor/trevo-code-policies/ai-policies/policies/PROFILES.md", ".agents/vendor/trevo-code-policies/ai-policies/policies/CONTEXT-RESOLUTION.md", ".agents/vendor/trevo-code-policies/ai-policies/policies/SKILLS-AND-DELEGATION.md", ".agents/vendor/trevo-code-policies/ai-policies/policies/ADAPTERS.md", ".agents/vendor/trevo-code-policies/ai-policies/policies/VALIDATION.md"]
 
 [[concern]]
 id = "conformance"
@@ -73,3 +73,9 @@ documents = ["docs/development.md"]
 id = "fuzz"
 keywords = ["fuzz", "fuzzer"]
 documents = ["docs/fuzzing.md", ".github/workflows/fuzz.yml"]
+
+[[concern]]
+id = "workdir"
+keywords = ["workdir", "working directory", "auxiliary files"]
+paths = [".agents/vendor/trevo-code-policies/general-policies/workdir/**"]
+documents = [".agents/vendor/trevo-code-policies/general-policies/workdir/WORKDIR-POLICY.md"]

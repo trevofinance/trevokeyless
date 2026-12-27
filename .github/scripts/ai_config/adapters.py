@@ -8,6 +8,7 @@ from typing import Any
 
 from .common import load_toml, normalized_path, sorted_unique_strings
 from .evidence import evidence_digest, validate_evidence
+from .policy_tree import overrides_policy_path
 
 SUPPORT_STATUSES = {"native", "fallback", "limited", "unsupported"}
 MANIFEST_KEYS = {
@@ -126,6 +127,8 @@ def validate_adapter(root: Path, adapter: Adapter) -> list[str]:  # noqa: C901, 
             continue
         if path.parts[:1] == adapter.root.parts[:1]:
             errors.append(f"{adapter.identifier} external_owned_paths must be outside its directory: {path}")
+        if overrides_policy_path(path):
+            errors.append(f"{adapter.identifier} cannot own shared policy paths: {path}")
         if not (root / path).exists():
             errors.append(f"{adapter.identifier} external owned path is missing: {path}")
     evidence = paths.get("live_evidence")

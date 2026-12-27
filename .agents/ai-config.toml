@@ -1,6 +1,6 @@
 schema_version = 1
 policy_bundle = "provider-neutral-ai-config"
-policy_version = "3.0.0"
+policy_version = "6.0.0"
 
 bootstrap_profile = "canonical-router"
 authority_profile = "review-only-behavioral"

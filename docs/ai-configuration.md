@@ -1,6 +1,6 @@
 # AI configuration implementation
 
-The immutable policy is [AI-CONFIG.md](AI-CONFIG.md). This document maps that policy to
+The immutable policy is [AI-CONFIG.md](../.agents/vendor/trevo-code-policies/ai-policies/AI-CONFIG.md). This document maps that policy to
 the repository's concrete owners.
 
 ```text
@@ -15,6 +15,7 @@ provider adapter -> provider-neutral core
 | Deterministic context | `.agents/skills/context-resolve/` |
 | Review tracked-state postcondition | `.agents/skills/review-guard/` |
 | Portable workflows | `.agents/skills/<name>/` |
+| Pinned shared AI and general policies | `.gitmodules` and the gitlink under `.agents/vendor/` |
 | Repository profile selections | `.agents/ai-config.toml` |
 | Operational guidance and decisions | `docs/AI-AGENT-GUIDE.md`, `docs/DECISIONS.md` |
 | Product and package semantics | Canonical docs, package sources, fixtures, and tests |

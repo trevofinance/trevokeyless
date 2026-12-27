@@ -6,6 +6,7 @@ import re
 from pathlib import Path, PurePosixPath
 
 from .common import repository_paths
+from .policy_tree import indexed_policy_pin, verified_policy_files
 
 TEXT_SUFFIXES = {".json", ".jsonl", ".md", ".toml", ".yaml", ".yml"}
 SENSITIVE_NAME = re.compile(r"(?i)^(?:auth|credential|oauth|secret|token)s?(?:\..+)?$")
@@ -47,7 +48,14 @@ def suspicious_text(path: Path) -> bool:
 def validate_secret_boundaries(root: Path) -> list[str]:
     roots = {path.parent.name for path in root.glob("*/adapter.toml") if path.is_file()}
     errors: list[str] = []
-    for relative in repository_paths(root):
+    policy_files: tuple[PurePosixPath, ...] = ()
+    try:
+        has_policy = indexed_policy_pin(root) is not None
+    except ValueError as error:
+        return [str(error)]
+    if has_policy or (root / ".agents/ai-config.toml").is_file():
+        policy_files, errors = verified_policy_files(root)
+    for relative in (*repository_paths(root), *policy_files):
         if not ai_owned(relative, roots):
             continue
         if suspicious_name(relative):

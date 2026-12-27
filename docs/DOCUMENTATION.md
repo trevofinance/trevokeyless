@@ -9,11 +9,15 @@ discovery and invocation mechanics stay in the relevant adapter.
 | Root/package `AGENTS.md` | Compact scope identity and resolver activation only |
 | `docs/*-implementation.md` | Package file ownership and implementation invariants |
 | Cross-language/conformance docs | Shared observable behavior and fixture lifecycle |
-| Development/fuzz/release docs | Human selection, prerequisites, and interpretation |
+| [Development](development.md) | Check selection, prerequisites, and interpretation |
+| [Gate operator guide](run-gates.md) | Local gate invocation and results |
+| Fuzz and release docs | Fuzz and release verification procedures |
 | Executable scripts/workflows | Current command bodies and ordering |
-| `AI-CONFIG.md`, `ai-config/*.md` | Immutable provider-neutral configuration policy |
+| [Pinned AI bundle](../.agents/vendor/trevo-code-policies/ai-policies/AI-CONFIG.md) | Shared provider-neutral configuration policy |
+| [Pinned general policies](../.agents/vendor/trevo-code-policies/README.md) | Shared gate runner, workdir, terminology, testing scope and language rules |
 | `AI-AGENT-GUIDE.md` | Current repository AI operating contract |
 | `DECISIONS.md` | Accepted repository-specific bindings and non-goals |
+| [Policy gaps](policy-gaps.md) | Accepted exceptions to shared policy |
 | Adapter README | Provider mechanics, limitations, and diagnosis only |
 
 ## Provider-neutral semantics

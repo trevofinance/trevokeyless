@@ -16,11 +16,14 @@ this adapter.
 The adapter manifest declares native root and nested context, symlink-based skill fallback,
 and host-native delegation fallback. Delegated procedures remain canonical skills.
 
+Follow the [checkout preparation in the root router](../AGENTS.md#prepare-the-checkout-before-launching-an-agent)
+before starting a client or running these checks.
+
 Validate from the repository root:
 
 ```console
 python3 .claude/check_adapter.py
-python3 -m unittest discover -s .claude -p 'test_*.py' --verbose
+TMPDIR="$WORKDIR" python3 -B -m unittest discover -s .claude -p 'test_*.py' --verbose
 python3 .github/scripts/check_ai_config.py --scope adapters
 ```
 

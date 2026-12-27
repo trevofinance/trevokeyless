@@ -44,11 +44,16 @@ class PatchIsolationTests(unittest.TestCase):
             git(root, "commit", "-m", "base")
             git(Path(directory), "clone", os.fspath(root), os.fspath(checkout))
             write(root / "tracked.txt", "changed\n")
+            write(root / "staged.txt", "staged\n")
+            git(root, "add", "staged.txt")
             write(root / "pending.txt", "pending\n")
 
             self.assertEqual(overlay_working_patch(root, checkout), [])
             self.assertEqual((checkout / "tracked.txt").read_text(), "changed\n")
+            self.assertEqual((checkout / "staged.txt").read_text(), "staged\n")
             self.assertEqual((checkout / "pending.txt").read_text(), "pending\n")
+            (checkout / "tracked.txt").write_text("different base\n")
+            self.assertIn("could not apply the tracked working patch", overlay_working_patch(root, checkout)[0])
 
     def test_adapter_removal_preserves_neutral_files(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -60,6 +65,20 @@ class PatchIsolationTests(unittest.TestCase):
             self.assertFalse((root / ".demo").exists())
             self.assertFalse((root / "DEMO.md").exists())
             self.assertTrue((root / "AGENTS.md").is_file())
+
+    def test_adapter_removal_does_not_follow_a_linked_directory(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            checkout = base / "checkout"
+            checkout.mkdir()
+            other = base / "other"
+            protected = other / "DEMO.md"
+            write(protected, "leave this file intact\n")
+            (checkout / "linked").symlink_to(other, target_is_directory=True)
+            adapter = Adapter(PurePosixPath(".demo"), "demo", {"external_owned_paths": ["linked/DEMO.md"]})
+            with self.assertRaisesRegex(ValueError, "adapter path through a symlink"):
+                remove_adapters(checkout, [adapter])
+            self.assertEqual(protected.read_text(), "leave this file intact\n")
 
 
 class SecretBoundaryTests(unittest.TestCase):
