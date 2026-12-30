@@ -30,7 +30,7 @@ address methods shown below:
 
 ```toml
 [dependencies]
-trevokeyless = { version = "3.0.0", features = ["ss58"] }
+trevokeyless = { version = "3.1.0", features = ["ss58"] }
 ```
 
 ## Example

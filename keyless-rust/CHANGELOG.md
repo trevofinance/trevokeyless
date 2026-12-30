@@ -4,6 +4,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 crate follows [semantic versioning](https://semver.org). The byte encoding itself is
 frozen and never changes at any version.
 
+## [3.1.0] — 2026-12-30
+
+### Documentation
+
+- Clarified how `BlockchainAccountInfo` classifies accounts and which identifiers
+  each variant carries. The default SS58 format remains 5335 (Trevo Asset Hub).
+- The public API and account encoding are unchanged.
+
 ## [3.0.0] — 2026-12-19
 
 ### Breaking changes

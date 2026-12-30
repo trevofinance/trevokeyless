@@ -1,6 +1,6 @@
 {
   "name": "@trevofinance/trevokeyless",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "license": "Apache-2.0",
   "description": "Encoding, decoding, and classification of Trevo keyless addresses: Workspace primary accounts, numbered subaccounts, and named subaccounts.",
   "homepage": "https://trevo.finance",

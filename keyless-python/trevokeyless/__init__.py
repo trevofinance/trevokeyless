@@ -4,7 +4,7 @@
 # PackageNotFoundError when the package is imported from a source tree, a vendored
 # copy, or a frozen build without installed dist-info. tests/test_version.py pins this
 # string to the pyproject.toml version so the two cannot drift.
-__version__ = "3.0.0"
+__version__ = "3.1.0"
 
 # The SS58 error types and the address length bound live in trevokeyless._ss58 (the
 # module that raises/applies them); they are deliberately part of the public API,
