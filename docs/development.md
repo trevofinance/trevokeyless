@@ -100,6 +100,18 @@ the record stale until it is deliberately refreshed.
   the shared cross set.
 - `fuzz.yml` consumes `.github/scripts/run_fuzz.py` for pinned fuzz mechanics.
 - `check-docs.yml` covers generated freshness, links, release metadata, skills, and AI
-  configuration. Its direct and reusable jobs require read access to the private
-  policy repository. The default checkout token is scoped to the Keyless repository.
+  configuration. See [Private policy checkout](#private-policy-checkout) for CI access.
 - Publish workflows re-run package, docs, and differential gates before external action.
+
+### Private policy checkout
+
+Set the Actions repository secret `TREVO_POLICIES_TOKEN` in `trevokeyless` to a
+fine-grained token with read-only Contents access to `trevofinance/trevokeyless`
+and `trevofinance/trevo-code-policies`. The same checkout fetches both repositories.
+Rotate the secret before the token expires.
+
+`agent-config.yml`, `check-docs.yml` and the `lock-and-scripts` job in
+`check-python.yml` use the token only for checkout. Publish workflows pass the
+secret explicitly to the reusable checks. Keep repository secrets unavailable
+to untrusted pull requests. Without the secret, the policy checkout fails,
+including on fork and Dependabot pull requests under default settings.

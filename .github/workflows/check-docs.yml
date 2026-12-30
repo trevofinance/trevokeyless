@@ -8,6 +8,9 @@ on:
 
   workflow_dispatch:
   workflow_call:
+    secrets:
+      TREVO_POLICIES_TOKEN:
+        required: true
 
 permissions:
   contents: read
@@ -31,6 +34,7 @@ jobs:
         with:
           persist-credentials: false
           submodules: true
+          token: ${{ secrets.TREVO_POLICIES_TOKEN }}
       - uses: dtolnay/rust-toolchain@fa04a1451ff1842e2626ccb99004d0195b455a88 # master
         with:
           toolchain: stable
@@ -139,6 +143,7 @@ jobs:
         with:
           persist-credentials: false
           submodules: true
+          token: ${{ secrets.TREVO_POLICIES_TOKEN }}
 
       - name: Check links in Markdown files
         # lychee respects .gitignore by default, so build output (node_modules, dist,

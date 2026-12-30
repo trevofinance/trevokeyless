@@ -82,9 +82,13 @@ jobs:
   # not necessarily one that passed check-python on a PR.
   checks:
     uses: ./.github/workflows/check-python.yml
+    secrets:
+      TREVO_POLICIES_TOKEN: ${{ secrets.TREVO_POLICIES_TOKEN }}
 
   docs:
     uses: ./.github/workflows/check-docs.yml
+    secrets:
+      TREVO_POLICIES_TOKEN: ${{ secrets.TREVO_POLICIES_TOKEN }}
 
   # Part of "the full check suite": this package must still agree with the Rust source of
   # truth on the tagged commit.

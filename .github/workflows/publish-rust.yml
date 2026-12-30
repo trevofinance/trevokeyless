@@ -69,6 +69,8 @@ jobs:
 
   docs:
     uses: ./.github/workflows/check-docs.yml
+    secrets:
+      TREVO_POLICIES_TOKEN: ${{ secrets.TREVO_POLICIES_TOKEN }}
 
   # The cross-language differential check is part of "the full check suite": the crate is
   # the source of truth the other two implementations are verified against.

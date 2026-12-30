@@ -145,11 +145,10 @@ The shared requirement is in the
 
 - **AI-PIN — Hosted policy checkout.** The [AI](../.github/workflows/agent-config.yml),
   [documentation](../.github/workflows/check-docs.yml) and
-  [Python helper](../.github/workflows/check-python.yml) workflows request a private submodule with
-  default checkout access. [Development guidance](development.md#ci-overview) documents the token
-  scope, and the policy adoption commit recorded a hosted checkout failure. Demonstrate access to the
-  exact pin before checks consume it on each supported hosted path, including applicable PR trust
-  boundaries.
+  [Python helper](../.github/workflows/check-python.yml) workflows require the
+  [private policy checkout secret](development.md#private-policy-checkout).
+  Verify that each supported hosted job can read the pinned commit before running
+  checks, including reusable workflows and pull requests at each trust boundary.
   [Shared package profile](../.agents/vendor/trevo-code-policies/ai-policies/policies/PROFILES.md#multi-repository-and-organization-wide-configuration)
 
 - **AI-CTX — Context brief and routing coverage.**

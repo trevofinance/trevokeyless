@@ -19,6 +19,7 @@ jobs:
         with:
           persist-credentials: false
           submodules: true
+          token: ${{ secrets.TREVO_POLICIES_TOKEN }}
 
       - name: Check neutral core
         run: python3 .github/scripts/check_ai_config.py --scope core

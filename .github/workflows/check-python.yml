@@ -10,6 +10,9 @@ on:
   # Lets the publish workflow re-run the full check suite on the tagged commit
   # instead of duplicating (and drifting from) these steps inline.
   workflow_call:
+    secrets:
+      TREVO_POLICIES_TOKEN:
+        required: true
 
 permissions:
   contents: read
@@ -89,6 +92,7 @@ jobs:
         with:
           persist-credentials: false
           submodules: true
+          token: ${{ secrets.TREVO_POLICIES_TOKEN }}
 
       - name: Setup Python
         uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
