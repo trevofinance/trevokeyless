@@ -610,7 +610,7 @@ class TestSurroundingWhitespace(unittest.TestCase):
 
     def test_decode_rejects_appended_non_breaking_space(self: "TestSurroundingWhitespace") -> None:
         # A non-breaking space (also stripped by str.rstrip) is a *two-byte* UTF-8
-        # character: appended to a 49-character Trevo address it brings the input to 50
+        # character: appended to a 49-character Trevo Asset Hub address it brings the input to 50
         # code points but 51 UTF-8 bytes, so the byte-length bound fires first - exactly
         # like the Rust decoder, which measures bytes. (The previous expectation of
         # InvalidBase58 pinned a Python-only divergence from the reference.)
@@ -1209,11 +1209,11 @@ class TestSs58FormatMismatchError(unittest.TestCase):
         self.assertEqual(str(ctx.exception), "Expected SS58 format 5335 but found 42")
 
     def test_raised_for_two_byte_prefix_addresses(self: "TestSs58FormatMismatchError") -> None:
-        trevo_address = trevokeyless.encode_workspace_primary_address(
+        asset_hub_address = trevokeyless.encode_workspace_primary_address(
             trevokeyless.WorkspaceId(123), ss58_format=SS58_FORMAT
         )
         with self.assertRaises(trevokeyless.Ss58FormatMismatchError) as ctx:
-            trevokeyless.decode_address(trevo_address, ss58_format=16383)
+            trevokeyless.decode_address(asset_hub_address, ss58_format=16383)
         self.assertEqual((ctx.exception.expected, ctx.exception.found), (16383, SS58_FORMAT))
 
     def test_direct_construction_validates_both_formats(self: "TestSs58FormatMismatchError") -> None:

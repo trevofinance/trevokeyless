@@ -493,10 +493,9 @@ def build_classify_cases(seed: int, encode_results: list[JsonObject], fuzz_cases
 
     Covers what no other differential case does: arbitrary bytes (which must classify as
     Regular without panicking), keyless accounts whose checksum has been corrupted (which
-    must *demote* to Regular), NamedSubaccount accounts carrying out-of-charset name bytes under a
-    valid checksum (Regular again — anyone can craft one, no key is needed), and the typed
-    decoders' (expected, found) mismatch pair, which docs/cross-language-contracts.md calls an explicit
-    cross-language contract and which nothing else here exercises.
+    must *demote* to Regular), and named subaccount layouts with a valid checksum and
+    unsupported account name bytes (also Regular). It also compares the typed decoders'
+    (expected, found) mismatch pair documented in docs/cross-language-contracts.md.
     """
     rng = random.Random(seed ^ 0xC1A551FD)  # noqa: S311 - reproducibility, not cryptography
     cases: list[JsonObject] = []
@@ -517,7 +516,7 @@ def build_classify_cases(seed: int, encode_results: list[JsonObject], fuzz_cases
         random_raw[position] ^= 1 << rng.randrange(8)
         cases.append({"label": f"corrupted-{index}-byte-{position}", "hex": "0x" + random_raw.hex()})
 
-    # A NamedSubaccount layout with a valid checksum over out-of-charset name bytes. No private key is
+    # A named subaccount layout with a valid checksum over out-of-charset name bytes. No private key is
     # needed to build one, so every implementation must classify it as Regular rather than
     # trusting the checksum and returning a name it cannot represent.
     for index in range(4):

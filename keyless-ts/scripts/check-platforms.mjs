@@ -34,9 +34,9 @@ const smokeMarker = "__TREVO_KEYLESS_SMOKE_OK__";
 // That is precisely the class of bug this browser/Hermes check exists to catch.
 const goldenAddress = "ttowKp8AmayDzZndoxrpir8aoWExipuzTu9WFEimiRp9XdH85";
 
-// The NamedSubaccount path is the one built from platform-sensitive constructs — the iterator spread of
+// The named subaccount path is the one built from platform-sensitive constructs — the iterator spread of
 // a Uint8Array in String.fromCharCode(...nameBytes), Uint8Array.from(name, ...), and a per-byte
-// RegExp — none of which the NumberedSubaccount golden above exercises. decodeAccountId
+// RegExp — none of which the numbered subaccount address above exercises. decodeAccountId
 // (hex parsing, no SS58) is likewise never otherwise run outside Node. Both goldens are the
 // Rust source of truth's output for Workspace ID 123 and name "Treasury-1".
 const goldenNamedSubaccountAddress =
@@ -83,7 +83,7 @@ const smokeSource = `
   });
   if (namedSubaccountAddress !== ${JSON.stringify(goldenNamedSubaccountAddress)}) {
     throw new Error(
-      "platform bundle encoded the wrong NamedSubaccount address: expected " +
+      "platform bundle encoded the wrong named subaccount address: expected " +
         ${JSON.stringify(goldenNamedSubaccountAddress)} +
         ", got " +
         namedSubaccountAddress,
@@ -95,11 +95,11 @@ const smokeSource = `
     decodedName.workspaceId !== 123 ||
     decodedName.accountName !== ${JSON.stringify(goldenAccountName)}
   ) {
-    throw new Error("platform bundle NamedSubaccount round-trip failed");
+    throw new Error("platform bundle named subaccount round-trip failed");
   }
   if (decodedName.accountId !== ${JSON.stringify(goldenNamedSubaccountAccountId)}) {
     throw new Error(
-      "platform bundle produced the wrong named subaccount id: got " +
+      "platform bundle produced the wrong raw account ID for the named subaccount: got " +
         decodedName.accountId,
     );
   }

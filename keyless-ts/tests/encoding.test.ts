@@ -25,7 +25,7 @@ describe("Primary", () => {
   const blockchain_address =
     "ttowKp8AmQuGfbBGikG2pbdYNnErhHRaLrdktJeZEfJVeVnTp";
 
-  it("Encodes Primary address correctly", () => {
+  it("encodes the address of the Workspace primary account", () => {
     const encoded_address = encodeWorkspacePrimaryAddress({
       workspaceId: workspace_id,
       ss58Format: ss58_format,
@@ -33,7 +33,7 @@ describe("Primary", () => {
     expect(encoded_address).toEqual(blockchain_address);
   });
 
-  it("Decodes Primary address correctly", () => {
+  it("recovers the Workspace ID from the address of its primary account", () => {
     const decoded_workspace_id = decodeWorkspacePrimaryAddress(
       blockchain_address,
       ss58_format,
@@ -41,7 +41,7 @@ describe("Primary", () => {
     expect(decoded_workspace_id).toEqual(workspace_id);
   });
 
-  it("Decodes Primary address to address info correctly", () => {
+  it("classifies the Workspace primary account from its address", () => {
     const decoded_info = decodeAddress(blockchain_address, ss58_format);
     const expected_info: BlockchainAccountInfo = {
       address: blockchain_address,
@@ -63,7 +63,7 @@ describe("NumberedSubaccount", () => {
   const blockchain_address =
     "ttowKp8AmjjQh4GoN7xMiQWwVyyrU1Pu7GRf5HxFmV5t43TXG";
 
-  it("Encodes NumberedSubaccount address correctly", () => {
+  it("encodes a numbered subaccount address", () => {
     const encoded_address = encodeNumberedSubaccountAddress({
       workspaceId: workspace_id,
       numberedSubaccountId: numbered_subaccount_id,
@@ -72,7 +72,7 @@ describe("NumberedSubaccount", () => {
     expect(encoded_address).toEqual(blockchain_address);
   });
 
-  it("Decodes NumberedSubaccount address correctly", () => {
+  it("recovers both IDs from a numbered subaccount address", () => {
     const decoded_ids = decodeNumberedSubaccountAddress(
       blockchain_address,
       ss58_format,
@@ -83,7 +83,7 @@ describe("NumberedSubaccount", () => {
     });
   });
 
-  it("Decodes NumberedSubaccount address to address info correctly", () => {
+  it("classifies the numbered subaccount from its address", () => {
     const decoded_info = decodeAddress(blockchain_address, ss58_format);
     const expected_info: BlockchainAccountInfo = {
       address: blockchain_address,
@@ -100,49 +100,49 @@ describe("NamedSubaccount", () => {
   const ss58_format = 5335;
 
   const workspace_id = workspaceId(123);
-  const address_name = accountName("example123");
+  const name = accountName("example123");
   const account_id =
     "0x7b000000036578616d706c653132330a72315aba532de9903c05a71e7d2d0409";
   const blockchain_address =
     "ttowKp8Amrt2FQ2eNdsbMsW2EEeEsEmsT8KHLvPhVppp9zs8k";
 
-  it("Encodes NamedSubaccount address correctly", () => {
+  it("encodes a named subaccount address", () => {
     const encoded_address = encodeNamedSubaccountAddress({
       workspaceId: workspace_id,
-      accountName: address_name,
+      accountName: name,
       ss58Format: ss58_format,
     });
     expect(encoded_address).toEqual(blockchain_address);
   });
 
-  it("Decodes NamedSubaccount address correctly", () => {
+  it("recovers the Workspace ID and account name from a named subaccount address", () => {
     const decoded_ids = decodeNamedSubaccountAddress(
       blockchain_address,
       ss58_format,
     );
     expect(decoded_ids).toEqual({
       workspaceId: workspace_id,
-      accountName: address_name,
+      accountName: name,
     });
   });
 
-  it("Decodes NamedSubaccount address to address info correctly", () => {
+  it("classifies the named subaccount from its address", () => {
     const decoded_info = decodeAddress(blockchain_address, ss58_format);
     const expected_info: BlockchainAccountInfo = {
       address: blockchain_address,
       accountId: account_id,
       accountType: AccountType.NamedSubaccount,
       workspaceId: workspace_id,
-      accountName: address_name,
+      accountName: name,
     };
     expect(decoded_info).toEqual(expected_info);
   });
 });
 
-describe("NamedSubaccount address with invalid name bytes", () => {
+describe("Address with invalid named subaccount name bytes", () => {
   const ss58_format = 5335;
 
-  // Builds the raw account id of a NamedSubaccount address by hand: anyone can construct an account
+  // Builds the raw account id for a named subaccount layout by hand: anyone can construct an account
   // id that carries a valid checksum over arbitrary name bytes - no private key is needed.
   function buildNamedSubaccountAddress(nameBytes: Uint8Array): string {
     const workspaceIdBytes = Buffer.alloc(4);
@@ -204,7 +204,7 @@ describe("NamedSubaccount address with invalid name bytes", () => {
   });
 });
 
-describe("Mismatch of address type", () => {
+describe("Account type mismatch", () => {
   const ss58_format = 5335;
 
   // Alice
@@ -218,7 +218,7 @@ describe("Mismatch of address type", () => {
     expect(info.accountId).toEqual(account_id);
   });
 
-  it("Checks that regular address can not be decoded as a Workspace primary address", () => {
+  it("Checks that regular address can not be decoded as a Workspace primary account", () => {
     expect(() =>
       decodeWorkspacePrimaryAddress(regular_address, ss58_format),
     ).toThrow(
@@ -231,7 +231,7 @@ describe("Mismatch of address type", () => {
     ).toThrow(AccountTypeMismatchError);
   });
 
-  it("Checks that regular address can not be decoded as a NumberedSubaccount address", () => {
+  it("Checks that regular address can not be decoded as a numbered subaccount", () => {
     expect(() =>
       decodeNumberedSubaccountAddress(regular_address, ss58_format),
     ).toThrow(
@@ -244,7 +244,7 @@ describe("Mismatch of address type", () => {
     ).toThrow(AccountTypeMismatchError);
   });
 
-  it("Checks that regular address can not be decoded as a NamedSubaccount address", () => {
+  it("Checks that regular address can not be decoded as a named subaccount", () => {
     expect(() =>
       decodeNamedSubaccountAddress(regular_address, ss58_format),
     ).toThrow(

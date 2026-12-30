@@ -230,7 +230,7 @@ fn main() {
         ));
     }
 
-    // 2. NumberedSubaccount encoding vectors: random id pairs plus the boundary combinations.
+    // 2. Numbered subaccount encoding vectors: random ID pairs plus the boundary combinations.
     let mut rng = Rng(0xC0DE_0002);
     let mut numbered_subaccount: Vec<String> = Vec::new();
     for (workspace_id, numbered_subaccount_id) in (0..60)
@@ -245,7 +245,7 @@ fn main() {
         ));
     }
 
-    // 3. NamedSubaccount encoding vectors: random names plus charset boundary names.
+    // 3. Named subaccount encoding vectors: random names plus charset boundary names.
     let mut rng = Rng(0xC0DE_0003);
     let mut named_subaccount: Vec<String> = Vec::new();
     let boundary_names = [
@@ -449,7 +449,7 @@ fn main() {
     // the repository README). Every implementation must decode these to the same
     // account id and format, while its encoder keeps producing the canonical one-byte
     // form, so the vectors are decode-only. Formats >= 64 have no second spelling (the
-    // two-byte prefix is their canonical form), so the Trevo format is unaffected.
+    // two-byte prefix is their canonical form), so Trevo Asset Hub format is unaffected.
     let mut rng = Rng(0xC0DE_0009);
     let mut ss58_decode_only: Vec<String> = Vec::new();
     for format in [0u16, 1, 42, 45, 63] {

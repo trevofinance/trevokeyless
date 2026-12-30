@@ -13,7 +13,7 @@ fn alice() -> AccountId32 {
 }
 
 #[test]
-fn test_to_ss58check_trevo_format() {
+fn test_to_ss58check_trevo_asset_hub_format() {
     // Vectors shared with the Python and TypeScript test suites.
     assert_eq!(
         encode_workspace_primary_account(WorkspaceId::new(123)).to_ss58check(),

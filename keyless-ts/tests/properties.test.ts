@@ -37,7 +37,7 @@ import {
 const ss58Format = 5335;
 const U32_MAX = 4294967295;
 
-// The 64 characters allowed in an address name.
+// The 64 characters allowed in an account name.
 const CHARSET =
   "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-#";
 
@@ -171,7 +171,7 @@ describe("Round-trip properties", () => {
     });
   });
 
-  it("round-trips random NumberedSubaccount id pairs", () => {
+  it("round-trips random Workspace ID and numbered subaccount ID pairs", () => {
     const rng = new Rng(0x5eed0002n);
     const ids = Array.from({ length: ITERATIONS }, (): [number, number] => [
       rng.nextU32(),
@@ -324,7 +324,7 @@ describe("Classification properties", () => {
     });
   });
 
-  it("validates random address names", () => {
+  it("validates random account names", () => {
     // Mirrors prop_account_name_construction: every generated name encodes, and
     // replacing any character with an out-of-charset byte is rejected (Rust runs 500
     // iterations over the same stream).

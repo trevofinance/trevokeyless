@@ -120,7 +120,7 @@ class TestConformanceVectors(unittest.TestCase):
                 # account id (which carries no SS58 format).
                 self.assertEqual(trevokeyless.decode_workspace_primary_account_id("0x" + v["hex"]), v["workspace_id"])
                 # decode_address_with_format reports the same classification plus the
-                # format found in the address (here the canonical Trevo format).
+                # format found in the address (here the Trevo Asset Hub format).
                 self.assertEqual(
                     trevokeyless.decode_address_with_format(v["ss58"]),
                     (info, trevokeyless.SS58_FORMAT_TREVO_ASSET_HUB),
