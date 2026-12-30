@@ -75,8 +75,8 @@ suites; keep the two sides mirrored when touching numeric validation.
 ### `primary`
 Encoding vectors for Workspace primary accounts.
 `{ "workspace_id": u32, "hex": hex64, "ss58": ss58 }` — encoding the Workspace ID yields
-account bytes `hex` and their Trevo-format (5335) address `ss58`. The decoded `Primary`
-account carries the same `workspace_id`.
+account bytes `hex` and their SS58 address `ss58` in Trevo Asset Hub format (5335). The
+decoded `Primary` account carries the same `workspace_id`.
 
 ### `numbered_subaccount`
 `{ "workspace_id": u32, "numbered_subaccount_id": u32, "hex": hex64, "ss58": ss58 }`
@@ -196,7 +196,7 @@ no `error_kind` is pinned. The reserved formats 46/47 are deliberately absent fr
 unlike at encode time, they are well-formed things to *expect*. No address can carry one, so the
 answer is simply that the address does not match — an `UnexpectedFormat` mismatch, not a
 rejected parameter. `ss58_invalid` pins that, with a vector per reserved format decoding a valid
-Trevo address; a decoder must not borrow the encoder's rejection and report an invalid-format
+Trevo Asset Hub address; a decoder must not borrow the encoder's rejection and report an invalid-format
 error about a perfectly valid address.
 
 ### `format_invalid_host`

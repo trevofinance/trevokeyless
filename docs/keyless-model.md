@@ -1,6 +1,6 @@
 # Keyless account model
 
-A Workspace is a persistent unit of management. Several people can use one Workspace,
+A Workspace is a persistent on-chain unit of management. Several people can use one Workspace,
 and an organization can use several Workspaces. A Workspace ID identifies that unit.
 
 A keyless account is a 32-byte blockchain account identifier derived from a Workspace
@@ -13,8 +13,10 @@ ID, an account type, and any identifier specific to that type.
 - **Numbered subaccount** (`NumberedSubaccount`) — an account identified within a
   Workspace by a u32 number. The same number can be used across transactions.
 - **Named subaccount** (`NamedSubaccount`) — an account identified within a Workspace by
-  an exact ten-byte name. The name is part of the address. A display label can change
-  independently.
+  an exact ten-byte name from the permitted ASCII alphabet. The name is part of the
+  address. A display label can change independently.
+- **Regular account** (`Regular`) — an account whose ID has no recognized Trevo keyless
+  encoding.
 
 Classification extracts the encoded information. Workspace existence, issuer identity,
 signing authority, and access permissions require separate evidence. See the
@@ -42,7 +44,7 @@ cross-language specification.
 
 ## Terms
 
-- **Address** means an SS58 string. Trevo uses format 5335.
+- **Address** means an SS58 string. Trevo Asset Hub uses SS58 format 5335.
 - **Account ID** means the underlying 32 public bytes.
 - **Account type** is `Regular`, `Primary`, `NumberedSubaccount`, or `NamedSubaccount`.
 - **Workspace ID** (`WorkspaceId`) and **numbered subaccount ID**

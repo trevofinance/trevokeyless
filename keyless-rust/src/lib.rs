@@ -21,7 +21,7 @@
 //! Every keyless account is 32 bytes. The first N bytes form the **open part** (plain-text
 //! identifiers); the remaining bytes are a truncated Blake2b-256 checksum of the open part.
 //! Decoding reads the open part, recomputes the checksum, and compares it — an account that
-//! fails this check is treated as a regular (non-keyless) account. For named subaccounts the
+//! fails this check is classified as a regular account. For named subaccounts the
 //! name bytes must additionally pass charset validation (`0-9 a-z A-Z - #`); an account
 //! carrying a valid checksum over out-of-charset name bytes is also treated as regular.
 //!
@@ -81,7 +81,7 @@
 //!   a Substrate runtime. [`BlockchainAccountInfo`] SCALE-encodes only its `AccountId32` and
 //!   derives its classification and identifiers during decode, preserving its invariant.
 //! - `serde` — serde support (implies `ss58`): [`AccountId32`] follows the serializer's
-//!   `is_human_readable()` — an SS58 address string in the Trevo format into human-readable
+//!   `is_human_readable()` — an SS58 address string in Trevo Asset Hub format into human-readable
 //!   formats (JSON, YAML, TOML, ...), the raw 32 account-id bytes into binary formats
 //!   (bincode, postcard, MessagePack, ...). [`AccountName`] (de)serializes as a string, and
 //!   the remaining public types via derived implementations. Deserializing

@@ -8,7 +8,7 @@ turns a seed into a rejected input). All are derived from `conformance/vectors.j
   non-canonical decode-only spellings, and structured rejections.
 - `accountid_from_str/` — the `0x` + 64-hex contract cases (valid and invalid).
 - `classify/` — raw **32-byte account ids** (not hex strings): valid Workspace
-  primary accounts, numbered subaccounts, and named subaccounts, including identifier
+  Workspace primary accounts, numbered subaccounts, and named subaccounts, including identifier
   boundaries and names at alphabet boundaries, arbitrary regular accounts, single-byte corruptions and
   discriminant rewrites of keyless accounts, and accounts carrying a valid checksum over
   out-of-charset name bytes.

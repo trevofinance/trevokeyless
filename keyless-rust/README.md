@@ -3,8 +3,9 @@
 Encoding and decoding for Trevo keyless accounts: Workspace primary accounts, numbered subaccounts, and named subaccounts.
 
 A **keyless account** is a 32-byte account ID derived from a Workspace ID, its account
-type, and, for a subaccount, its number or name. The Trevo runtime establishes authority
-to act for the Workspace and rejects direct signatures from keyless accounts.
+type, and, for a subaccount, its number or name. The Trevo Asset Hub runtime
+establishes authority to act for the Workspace and rejects direct signatures from
+keyless accounts.
 
 Decoding recovers the embedded identifiers. Workspace existence, issuer identity, and
 permission to act require separate evidence. For vulnerability reporting, see the
@@ -90,13 +91,13 @@ assert!(matches!(
   (`std::error::Error` is the same trait), so error handling works identically with and
   without this feature.
 - `ss58` — SS58 address encoding/decoding for `AccountId32` (`to_ss58check*` /
-  `from_ss58check*`) with the Trevo format `SS58_FORMAT_TREVO_ASSET_HUB` (5335). Works in
-  `no_std` environments but requires an allocator.
+  `from_ss58check*`) with the Trevo Asset Hub format `SS58_FORMAT_TREVO_ASSET_HUB`
+  (5335). Works in `no_std` environments but requires an allocator.
 - `scale` — SCALE codec and metadata support
   (`Encode`/`Decode`/`DecodeWithMemTracking`/`TypeInfo`/`MaxEncodedLen` for every public
   type), for direct use inside a Substrate runtime.
 - `serde` — serde support (implies `ss58`): `AccountId32` follows the serializer's
-  `is_human_readable()` — an SS58 address string in the Trevo format into human-readable
+  `is_human_readable()` — an SS58 address string in Trevo Asset Hub format into human-readable
   formats (JSON, YAML, TOML, ...), the raw 32 account-id bytes into binary formats
   (bincode, postcard, MessagePack, ...). `AccountName` (de)serializes as a string.
   Deserializing `BlockchainAccountInfo` validates that the embedded identifiers match the

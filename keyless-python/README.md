@@ -1,7 +1,6 @@
 # Trevo Keyless Address Encoding and Decoding Library
 
-This library provides functions for encoding and decoding keyless addresses used by the Trevo blockchain:
-addresses for Workspace primary accounts, numbered subaccounts, and named subaccounts.
+This library encodes and decodes Trevo Asset Hub addresses for Workspace primary accounts, numbered subaccounts, and named subaccounts.
 
 A **keyless address** is the SS58 representation of a 32-byte account ID derived from a
 Workspace ID, an account type, and, for a subaccount, a number or name. Decoding recovers
@@ -163,7 +162,7 @@ assert info.workspace_id == 123
 import trevokeyless
 
 # The reverse direction: render an account id (e.g. from chain state) as its
-# canonical SS58 address, in the Trevo format by default.
+# canonical SS58 address, in Trevo Asset Hub format by default.
 address = trevokeyless.encode_address("0x7b00000001293833058fc7db52fc03f6ce344bca98bd7825ff747743f1ff63e2")
 assert address == "ttowKp8AmQuGfbBGikG2pbdYNnErhHRaLrdktJeZEfJVeVnTp"
 ```
@@ -251,8 +250,8 @@ distinguished from malformed input.
 ``` python3
 import trevokeyless
 
-# A valid address of a foreign network (SS58 format 42, not Trevo's 5335) is reported as a
-# format mismatch, never silently accepted.
+# An address in SS58 format 42 is rejected when the decoder expects
+# Trevo Asset Hub format (5335).
 try:
     trevokeyless.decode_address("5EqykH6EjAZ513RNK37NMagT2KPL4xr2vJXxGCRucbXqBSA7")
     raise AssertionError("a foreign-format address must not decode")
@@ -321,9 +320,9 @@ with multiple logical identifiers are keyword-only for the same reason. Every
 `ss58_format` argument is keyword-only, across encoders and decoders alike.
 
 `decode_address` (and `is_keyless_address` and the typed decoders) accept an SS58
-address string of a 32-byte account id in the expected SS58 format (5335, the Trevo
-asset hub, by default). `decode_address_with_format` accepts an address of *any*
-(non-reserved) format and returns the format found in the address alongside the
+address string of a 32-byte account ID in the expected SS58 format. The default is
+Trevo Asset Hub format (5335). `decode_address_with_format` accepts an address of
+*any* non-reserved format and returns the format found in the address alongside the
 classification — the entry point for addresses whose format is not known up front
 (prefer `decode_address` otherwise). A raw account id (`0x` followed by exactly 64 hex
 characters) is classified with `decode_account_id` instead; raw account bytes carry no
