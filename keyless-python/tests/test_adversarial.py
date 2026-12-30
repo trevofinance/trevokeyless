@@ -447,9 +447,8 @@ class TestAccountIdLength(unittest.TestCase):
                 self.assertEqual(ctx.exception.kind, "InvalidLength")
 
     def test_rejects_one_byte_checksum_on_full_account(self: "TestAccountIdLength") -> None:
-        # A full 32-byte account under the Trevo prefix but with only a one-byte checksum
-        # (decoded length 35, not the canonical 36). Permissive decoders that derive the
-        # checksum length from the payload would accept this; it must be InvalidLength.
+        # A full 32-byte account ID with the Trevo Asset Hub prefix and a one-byte checksum
+        # has a decoded length of 35 bytes. The decoder must return InvalidLength.
         # Mirrors the TypeScript one-byte-checksum test and the first ss58_invalid vector.
         address = _raw_ss58(_format_prefix(SS58_FORMAT) + PRIMARY_123, checksum_length=1)
         with self.assertRaises(Ss58Error) as ctx:
@@ -969,7 +968,7 @@ class TestEncodeAddress(unittest.TestCase):
         )
         self.assertEqual(trevokeyless.decode_address(address, ss58_format=SS58_FORMAT).account_id, hex_account)
 
-    def test_default_format_is_trevo(self: "TestEncodeAddress") -> None:
+    def test_default_format_is_trevo_asset_hub(self: "TestEncodeAddress") -> None:
         hex_account = "0x" + PRIMARY_123.hex()
         self.assertEqual(
             trevokeyless.encode_address(hex_account),

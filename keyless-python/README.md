@@ -141,9 +141,9 @@ assert info.workspace_id == 123
 ``` python3
 import trevokeyless
 
-# An address of a foreign (non-Trevo) network: the same account id under SS58
-# format 42. decode_address would raise Ss58FormatMismatchError for it;
-# decode_address_with_format returns the format found in the address instead.
+# The same account ID is represented here in SS58 format 42. By default,
+# decode_address expects Trevo Asset Hub format (5335) and would raise
+# Ss58FormatMismatchError. decode_address_with_format reports the embedded format.
 info, ss58_format = trevokeyless.decode_address_with_format(
     "5EqykH6EjAZ513RNK37NMagT2KPL4xr2vJXxGCRucbXqBSA7"
 )
@@ -152,8 +152,7 @@ assert info.account_type is trevokeyless.AccountType.Primary
 assert isinstance(info, trevokeyless.WorkspacePrimaryAccountInfo)
 assert info.workspace_id == 123
 
-# Prefer decode_address whenever the expected format is known: accepting any
-# format silently admits addresses of other networks.
+# Prefer decode_address when you know the expected format and want to enforce it.
 ```
 
 ### Encode a raw account id as an address
