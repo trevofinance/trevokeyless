@@ -126,7 +126,7 @@ describe("Boundary values", () => {
     });
   });
 
-  it("round-trips NumberedSubaccount id boundaries", () => {
+  it("round-trips numbered subaccount ID boundaries", () => {
     (
       [
         [0, 0],
@@ -147,7 +147,7 @@ describe("Boundary values", () => {
     });
   });
 
-  it("round-trips NamedSubaccount boundary names", () => {
+  it("round-trips named subaccount boundary names", () => {
     ["0000000000", "##########", "----------", "ZZZZZZZZZZ"].forEach(
       (accountName) => {
         [0, U32_MAX].forEach((workspaceId) => {
@@ -926,7 +926,7 @@ describe("String parameter types", () => {
     });
   });
 
-  it("validates the expected format before the address type", () => {
+  it("validates the expected format before checking the address input type", () => {
     expect(() => decodeAddress(123 as never, -1)).toThrow(RangeError);
   });
 
@@ -1035,7 +1035,7 @@ describe("encodeAddress", () => {
     expect(decodeAddress(address, ss58Format).accountId).toEqual(hexAccount);
   });
 
-  it("defaults to the Trevo format", () => {
+  it("defaults to the Trevo Asset Hub format", () => {
     expect(encodeAddress(u8aToHex(primary123))).toEqual(
       encodeWorkspacePrimaryAddress({ workspaceId: asWorkspaceId(123) }),
     );
@@ -1285,7 +1285,7 @@ describe("Ss58Error", () => {
 });
 
 describe("AccountTypeMismatchError", () => {
-  it("carries the expected and found address types", () => {
+  it("carries the expected and found account types", () => {
     const namedSubaccountAddress = encodeNamedSubaccountAddress({
       workspaceId: asWorkspaceId(1),
       accountName: asAccountName("test123456"),

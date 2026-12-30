@@ -4,7 +4,7 @@ use crate::types::*;
 
 // Alice's well-known development account.
 const ALICE_HEX: &str = "d43593c715fdd31c61141abd04a99fd6822c8558854ccde39a5684e7a56da27d";
-const ALICE_TREVO: &str = "ttqxHzRJmmjFBcE7Lb5Xs4GNMq2gFSt28JyvTEqjhqzE9EGP4";
+const ALICE_TREVO_ASSET_HUB: &str = "ttqxHzRJmmjFBcE7Lb5Xs4GNMq2gFSt28JyvTEqjhqzE9EGP4";
 const ALICE_SUBSTRATE_GENERIC: &str = "5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY";
 
 fn alice() -> AccountId32 {
@@ -13,7 +13,7 @@ fn alice() -> AccountId32 {
 }
 
 #[test]
-fn test_to_ss58check_trevo_format() {
+fn test_to_ss58check_trevo_asset_hub_format() {
     // Vectors shared with the Python and TypeScript test suites.
     assert_eq!(
         encode_workspace_primary_account(WorkspaceId::new(123)).to_ss58check(),
@@ -35,7 +35,7 @@ fn test_to_ss58check_trevo_format() {
         .to_ss58check(),
         "ttowKp8Amrt2FQ2eNdsbMsW2EEeEsEmsT8KHLvPhVppp9zs8k"
     );
-    assert_eq!(alice().to_ss58check(), ALICE_TREVO);
+    assert_eq!(alice().to_ss58check(), ALICE_TREVO_ASSET_HUB);
 }
 
 #[test]
@@ -49,7 +49,10 @@ fn test_to_ss58check_with_version_single_byte_prefix() {
 
 #[test]
 fn test_from_ss58check() {
-    assert_eq!(AccountId32::from_ss58check(ALICE_TREVO).unwrap(), alice());
+    assert_eq!(
+        AccountId32::from_ss58check(ALICE_TREVO_ASSET_HUB).unwrap(),
+        alice()
+    );
 
     let account = encode_workspace_primary_account(WorkspaceId::new(123));
     assert_eq!(
@@ -61,7 +64,7 @@ fn test_from_ss58check() {
 #[test]
 fn test_from_ss58check_with_version() {
     assert_eq!(
-        AccountId32::from_ss58check_with_version(ALICE_TREVO).unwrap(),
+        AccountId32::from_ss58check_with_version(ALICE_TREVO_ASSET_HUB).unwrap(),
         (alice(), SS58_FORMAT_TREVO_ASSET_HUB)
     );
     assert_eq!(
@@ -210,7 +213,7 @@ fn test_decode_rejects_surrounding_whitespace() {
 
 #[test]
 fn test_decode_invalid_checksum() {
-    let mut payload = bs58::decode(ALICE_TREVO).into_vec().unwrap();
+    let mut payload = bs58::decode(ALICE_TREVO_ASSET_HUB).into_vec().unwrap();
     let last = payload.len() - 1;
     payload[last] ^= 0xFF;
     let tampered = bs58::encode(payload).into_string();
@@ -298,7 +301,8 @@ fn test_from_ss58check_rejects_unexpected_format() {
 #[test]
 fn test_from_ss58check_expecting() {
     assert_eq!(
-        AccountId32::from_ss58check_expecting(ALICE_TREVO, SS58_FORMAT_TREVO_ASSET_HUB).unwrap(),
+        AccountId32::from_ss58check_expecting(ALICE_TREVO_ASSET_HUB, SS58_FORMAT_TREVO_ASSET_HUB)
+            .unwrap(),
         alice()
     );
     assert_eq!(
@@ -316,7 +320,7 @@ fn test_from_ss58check_expecting() {
         })
     );
     assert_eq!(
-        AccountId32::from_ss58check_expecting(ALICE_TREVO, 42).unwrap_err(),
+        AccountId32::from_ss58check_expecting(ALICE_TREVO_ASSET_HUB, 42).unwrap_err(),
         Ss58ExpectingError::Address(Ss58Error::UnexpectedFormat {
             expected: 42,
             found: SS58_FORMAT_TREVO_ASSET_HUB
@@ -348,7 +352,7 @@ fn test_from_ss58check_expecting_validates_the_expected_format_parameter() {
     // parameter-validation errors. The reserved formats 46/47 are accepted as a
     // parameter (no valid address can carry them, so a valid address of another
     // format reports the mismatch).
-    let error = AccountId32::from_ss58check_expecting(ALICE_TREVO, 16384).unwrap_err();
+    let error = AccountId32::from_ss58check_expecting(ALICE_TREVO_ASSET_HUB, 16384).unwrap_err();
     assert_eq!(
         error,
         Ss58ExpectingError::InvalidExpectedFormat(InvalidSs58Format::new(16384))
@@ -360,7 +364,7 @@ fn test_from_ss58check_expecting_validates_the_expected_format_parameter() {
     // cross-language one.
     assert_eq!(error.to_string(), "SS58 format is invalid or reserved");
     assert_eq!(
-        AccountId32::from_ss58check_expecting(ALICE_TREVO, 46).unwrap_err(),
+        AccountId32::from_ss58check_expecting(ALICE_TREVO_ASSET_HUB, 46).unwrap_err(),
         Ss58ExpectingError::Address(Ss58Error::UnexpectedFormat {
             expected: 46,
             found: SS58_FORMAT_TREVO_ASSET_HUB

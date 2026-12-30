@@ -9,7 +9,7 @@ keyless account embedding any Workspace ID.
 - All conforming implementations read the same identifiers from an account that passes
   the keyless checks.
 - The embedded Workspace ID identifies the Workspace associated with the account. The
-  Trevo runtime establishes permission to act for the Workspace.
+  Trevo Asset Hub runtime establishes permission to act for the Workspace.
 
 ## What decoding does not guarantee
 

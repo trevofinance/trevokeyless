@@ -26,14 +26,14 @@ describe("Primary", () => {
   const blockchain_address_ss58_42 =
     "5EqykH6EjAZ513RNK37NMagT2KPL4xr2vJXxGCRucbXqBSA7";
 
-  it("Default SS58 format for encoding of Primary address is set to correct value.", () => {
+  it("defaults to Trevo Asset Hub format when encoding the address of the Workspace primary account", () => {
     const encoded_address = encodeWorkspacePrimaryAddress({
       workspaceId: workspace_id,
     });
     expect(encoded_address).toEqual(blockchain_address);
   });
 
-  it("Encoding of Workspace ID to Primary address takes into account SS58 format.", () => {
+  it("uses the requested SS58 format for the address of the Workspace primary account", () => {
     const encoded_address = encodeWorkspacePrimaryAddress({
       workspaceId: workspace_id,
       ss58Format: 42,
@@ -41,13 +41,13 @@ describe("Primary", () => {
     expect(encoded_address).toEqual(blockchain_address_ss58_42);
   });
 
-  it("Default SS58 format for decoding of Primary address is set to correct value.", () => {
+  it("defaults to Trevo Asset Hub format when decoding the address of the Workspace primary account", () => {
     const decoded_workspace_id =
       decodeWorkspacePrimaryAddress(blockchain_address);
     expect(decoded_workspace_id).toEqual(workspace_id);
   });
 
-  it("Decoding of Primary address to Workspace ID takes into account SS58 format.", () => {
+  it("checks the expected SS58 format before recovering the Workspace ID", () => {
     expect(() => decodeWorkspacePrimaryAddress(blockchain_address, 42)).toThrow(
       new Error("Expected SS58 format 42 but found 5335"),
     );
@@ -56,7 +56,7 @@ describe("Primary", () => {
     );
   });
 
-  it("Default SS58 format for decoding of Primary address to address info is set to correct value.", () => {
+  it("classifies the Workspace primary account using the default SS58 format", () => {
     const decoded_address_info = decodeAddress(blockchain_address);
     const expected_address_info = {
       address: blockchain_address,
@@ -67,7 +67,7 @@ describe("Primary", () => {
     expect(decoded_address_info).toEqual(expected_address_info);
   });
 
-  it("Decoding of Primary address to address info takes into account SS58 format.", () => {
+  it("checks the expected SS58 format before classifying the Workspace primary account", () => {
     expect(() => decodeAddress(blockchain_address, 42)).toThrow(
       new Error("Expected SS58 format 42 but found 5335"),
     );
@@ -85,7 +85,7 @@ describe("NumberedSubaccount", () => {
   const blockchain_address_ss58_42 =
     "5EqykH6F3zh6U8x1gjSGAU5aE4P6nwAoL6S9FW8SSNvEj5KD";
 
-  it("Default SS58 format for encoding of NumberedSubaccount address is set to correct value.", () => {
+  it("defaults to Trevo Asset Hub format when encoding a numbered subaccount address", () => {
     const encoded_address = encodeNumberedSubaccountAddress({
       workspaceId: workspace_id,
       numberedSubaccountId: numbered_subaccount_id,
@@ -93,7 +93,7 @@ describe("NumberedSubaccount", () => {
     expect(encoded_address).toEqual(blockchain_address);
   });
 
-  it("Encoding of numbered subaccount ID to NumberedSubaccount address takes into account SS58 format.", () => {
+  it("uses the requested SS58 format for the numbered subaccount address", () => {
     const encoded_address = encodeNumberedSubaccountAddress({
       workspaceId: workspace_id,
       numberedSubaccountId: numbered_subaccount_id,
@@ -102,7 +102,7 @@ describe("NumberedSubaccount", () => {
     expect(encoded_address).toEqual(blockchain_address_ss58_42);
   });
 
-  it("Default SS58 format for decoding of NumberedSubaccount address is set to correct value.", () => {
+  it("defaults to Trevo Asset Hub format when decoding a numbered subaccount address", () => {
     const decoded_ids = decodeNumberedSubaccountAddress(blockchain_address);
     expect(decoded_ids).toEqual({
       workspaceId: workspace_id,
@@ -110,7 +110,7 @@ describe("NumberedSubaccount", () => {
     });
   });
 
-  it("Decoding of NumberedSubaccount address to numbered subaccount ID takes into account SS58 format.", () => {
+  it("checks the expected SS58 format before recovering both numbered subaccount identifiers", () => {
     expect(() =>
       decodeNumberedSubaccountAddress(blockchain_address, 42),
     ).toThrow(new Error("Expected SS58 format 42 but found 5335"));
@@ -119,7 +119,7 @@ describe("NumberedSubaccount", () => {
     ).toThrow(Ss58Error);
   });
 
-  it("Default SS58 format for decoding of NumberedSubaccount address to address info is set to correct value.", () => {
+  it("classifies the numbered subaccount using the default SS58 format", () => {
     const decoded_address_info = decodeAddress(blockchain_address);
     const expected_address_info = {
       address: blockchain_address,
@@ -131,7 +131,7 @@ describe("NumberedSubaccount", () => {
     expect(decoded_address_info).toEqual(expected_address_info);
   });
 
-  it("Decoding of NumberedSubaccount address to address info takes into account SS58 format.", () => {
+  it("checks the expected SS58 format before classifying the numbered subaccount", () => {
     expect(() => decodeAddress(blockchain_address, 42)).toThrow(
       new Error("Expected SS58 format 42 but found 5335"),
     );
@@ -141,7 +141,7 @@ describe("NumberedSubaccount", () => {
 
 describe("NamedSubaccount", () => {
   const workspace_id = workspaceId(123);
-  const address_name = accountName("example123");
+  const name = accountName("example123");
   const account_id =
     "0x7b000000036578616d706c653132330a72315aba532de9903c05a71e7d2d0409";
   const blockchain_address =
@@ -149,32 +149,32 @@ describe("NamedSubaccount", () => {
   const blockchain_address_ss58_42 =
     "5EqykH6FB9Jeoto2CefudTAJUimW2K99Bz4QswaAn7rLge2y";
 
-  it("Default SS58 format for encoding of NamedSubaccount address is set to correct value.", () => {
+  it("defaults to Trevo Asset Hub format when encoding a named subaccount address", () => {
     const encoded_address = encodeNamedSubaccountAddress({
       workspaceId: workspace_id,
-      accountName: address_name,
+      accountName: name,
     });
     expect(encoded_address).toEqual(blockchain_address);
   });
 
-  it("Encoding of address name to NamedSubaccount address takes into account SS58 format.", () => {
+  it("uses the requested SS58 format for the named subaccount address", () => {
     const encoded_address = encodeNamedSubaccountAddress({
       workspaceId: workspace_id,
-      accountName: address_name,
+      accountName: name,
       ss58Format: 42,
     });
     expect(encoded_address).toEqual(blockchain_address_ss58_42);
   });
 
-  it("Default SS58 format for decoding of NamedSubaccount address is set to correct value.", () => {
+  it("defaults to Trevo Asset Hub format when decoding a named subaccount address", () => {
     const decoded_ids = decodeNamedSubaccountAddress(blockchain_address);
     expect(decoded_ids).toEqual({
       workspaceId: workspace_id,
-      accountName: address_name,
+      accountName: name,
     });
   });
 
-  it("Decoding of NamedSubaccount address to address name takes into account SS58 format.", () => {
+  it("checks the expected SS58 format before recovering the Workspace ID and account name", () => {
     expect(() => decodeNamedSubaccountAddress(blockchain_address, 42)).toThrow(
       new Error("Expected SS58 format 42 but found 5335"),
     );
@@ -183,19 +183,19 @@ describe("NamedSubaccount", () => {
     );
   });
 
-  it("Default SS58 format for decoding of NamedSubaccount address to address info is set to correct value.", () => {
+  it("classifies the named subaccount using the default SS58 format", () => {
     const decoded_address_info = decodeAddress(blockchain_address);
     const expected_address_info = {
       address: blockchain_address,
       accountId: account_id,
       accountType: AccountType.NamedSubaccount,
       workspaceId: workspace_id,
-      accountName: address_name,
+      accountName: name,
     };
     expect(decoded_address_info).toEqual(expected_address_info);
   });
 
-  it("Decoding of NamedSubaccount address to address info takes into account SS58 format.", () => {
+  it("checks the expected SS58 format before classifying the named subaccount", () => {
     expect(() => decodeAddress(blockchain_address, 42)).toThrow(
       new Error("Expected SS58 format 42 but found 5335"),
     );
@@ -216,7 +216,7 @@ describe("decodeAddressWithFormat", () => {
   const blockchain_address_ss58_42 =
     "5EqykH6EjAZ513RNK37NMagT2KPL4xr2vJXxGCRucbXqBSA7";
 
-  it("Decodes a Trevo-format address to the same info as decodeAddress, plus the format.", () => {
+  it("Decodes a Trevo Asset Hub address to the same info as decodeAddress, plus the format.", () => {
     const result: DecodedAddressWithFormat =
       decodeAddressWithFormat(blockchain_address);
     expect(result.ss58Format).toEqual(SS58_FORMAT_TREVO_ASSET_HUB);

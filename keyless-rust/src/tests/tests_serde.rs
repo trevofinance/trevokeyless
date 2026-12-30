@@ -8,7 +8,7 @@ fn test_account_id32_serde() {
     let json = serde_json::to_string(&account).unwrap();
     assert_eq!(
         json, "\"ttowKp8AmQuGfbBGikG2pbdYNnErhHRaLrdktJeZEfJVeVnTp\"",
-        "AccountId32 must serialize as its Trevo SS58 address"
+        "AccountId32 must serialize as its Trevo Asset Hub SS58 address"
     );
 
     let decoded: AccountId32 = serde_json::from_str(&json).unwrap();
@@ -19,7 +19,7 @@ fn test_account_id32_serde() {
 fn test_account_id32_deserialize_rejects_invalid_input() {
     // Not base58.
     assert!(serde_json::from_str::<AccountId32>("\"not an address\"").is_err());
-    // Valid SS58 but not the Trevo format (Substrate generic, 42).
+    // Valid SS58 but not the Trevo Asset Hub format (Substrate generic, 42).
     assert!(serde_json::from_str::<AccountId32>(
         "\"5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY\""
     )
@@ -85,7 +85,7 @@ fn test_blockchain_account_info_serde_shape() {
 
 #[test]
 fn test_blockchain_account_info_deserialize_rejects_inconsistent_input() {
-    // Primary claim over an account id that is not keyless at all.
+    // A `Primary` claim over an account id that is not keyless at all.
     let regular = AccountId32::from([0u8; 32]).to_ss58check();
     let crafted = format!("{{\"Primary\":{{\"account_id\":\"{regular}\",\"workspace_id\":999}}}}");
     assert!(
@@ -93,7 +93,7 @@ fn test_blockchain_account_info_deserialize_rejects_inconsistent_input() {
         "Primary claim over a regular account must be rejected"
     );
 
-    // Primary claim with the wrong workspace_id for a genuine Primary account.
+    // A `Primary` claim with the wrong workspace_id for a Workspace primary account.
     let primary_address = encode_workspace_primary_account(WorkspaceId::new(123)).to_ss58check();
     let crafted =
         format!("{{\"Primary\":{{\"account_id\":\"{primary_address}\",\"workspace_id\":124}}}}");
@@ -109,7 +109,7 @@ fn test_blockchain_account_info_deserialize_rejects_inconsistent_input() {
         "Regular claim over a keyless account must be rejected"
     );
 
-    // NamedSubaccount claim with a valid name that differs from the embedded one.
+    // A `NamedSubaccount` claim with a valid name that differs from the embedded one.
     let named_subaccount_address = encode_named_subaccount(NamedSubaccountIdentifiers::new(
         WorkspaceId::new(123),
         AccountName::new(b"example123").unwrap(),
@@ -121,10 +121,10 @@ fn test_blockchain_account_info_deserialize_rejects_inconsistent_input() {
     );
     assert!(
         serde_json::from_str::<BlockchainAccountInfo>(&crafted).is_err(),
-        "NamedSubaccount claim with a mismatching name must be rejected"
+        "A named subaccount claim with a mismatching name must be rejected"
     );
 
-    // NumberedSubaccount claim with swapped ids.
+    // A `NumberedSubaccount` claim with swapped ids.
     let numbered_subaccount_address = encode_numbered_subaccount(
         NumberedSubaccountIdentifiers::new(WorkspaceId::new(123), NumberedSubaccountId::new(456)),
     )
@@ -135,7 +135,7 @@ fn test_blockchain_account_info_deserialize_rejects_inconsistent_input() {
     );
     assert!(
         serde_json::from_str::<BlockchainAccountInfo>(&crafted).is_err(),
-        "NumberedSubaccount claim with swapped ids must be rejected"
+        "A numbered subaccount claim with swapped ids must be rejected"
     );
 }
 

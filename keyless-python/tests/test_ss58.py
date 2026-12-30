@@ -18,14 +18,14 @@ class TestKeylessAddresses(unittest.TestCase):
         self.assertEqual(
             encoded_address,
             blockchain_address,
-            "Default SS58 format for encoding of Primary address is set to wrong value.",
+            "Workspace primary account encoding must default to the Trevo Asset Hub SS58 format.",
         )
 
         encoded_address_ss58_42 = trevokeyless.encode_workspace_primary_address(workspace_id, ss58_format=42)
         self.assertEqual(
             encoded_address_ss58_42,
             blockchain_address_ss58_42,
-            "Encoding of Workspace ID to Primary address doesn't take into account SS58 format.",
+            "Workspace primary account encoding must use the requested SS58 format.",
         )
 
         ###
@@ -34,13 +34,13 @@ class TestKeylessAddresses(unittest.TestCase):
         self.assertEqual(
             decoded_workspace_id,
             workspace_id,
-            "Default SS58 format for decoding of Primary address is set to wrong value.",
+            "Decoding the address of the Workspace primary account must default to Trevo Asset Hub format.",
         )
 
         with self.assertRaisesRegex(
             ValueError,
             "^Expected SS58 format 42 but found 5335$",
-            msg="Decoding of Primary address to Workspace ID doesn't take into account SS58 format.",
+            msg="The Workspace primary account decoder must check the expected SS58 format.",
         ):
             trevokeyless.decode_workspace_primary_address(blockchain_address, ss58_format=42)
 
@@ -55,13 +55,13 @@ class TestKeylessAddresses(unittest.TestCase):
         self.assertEqual(
             decoded_address_info,
             expected_address_info,
-            "Default SS58 format for decoding of Primary address is set to wrong value.",
+            "Decoding the address of the Workspace primary account must default to Trevo Asset Hub format.",
         )
 
         with self.assertRaisesRegex(
             ValueError,
             "^Expected SS58 format 42 but found 5335$",
-            msg="Decoding of Primary address to address info doesn't take into account SS58 format.",
+            msg="Address classification must check the expected SS58 format.",
         ):
             trevokeyless.decode_address(blockchain_address, ss58_format=42)
 
@@ -81,7 +81,7 @@ class TestKeylessAddresses(unittest.TestCase):
         self.assertEqual(
             encoded_address,
             blockchain_address,
-            "Default SS58 format for encoding of NumberedSubaccount address is set to wrong value.",
+            "Numbered subaccount encoding must default to the Trevo Asset Hub SS58 format.",
         )
 
         encoded_address_ss58_42 = trevokeyless.encode_numbered_subaccount_address(
@@ -101,7 +101,7 @@ class TestKeylessAddresses(unittest.TestCase):
         self.assertEqual(
             address_data_1,
             (workspace_id, numbered_subaccount_id),
-            "Default SS58 format for decoding of NumberedSubaccount address is set to wrong value.",
+            "Decoding the numbered subaccount address must default to Trevo Asset Hub format.",
         )
 
         with self.assertRaisesRegex(
@@ -123,13 +123,13 @@ class TestKeylessAddresses(unittest.TestCase):
         self.assertEqual(
             decoded_address_info,
             expected_address_info,
-            "Default SS58 format for decoding of NumberedSubaccount address is set to wrong value.",
+            "Decoding the numbered subaccount address must default to Trevo Asset Hub format.",
         )
 
         with self.assertRaisesRegex(
             ValueError,
             "^Expected SS58 format 42 but found 5335$",
-            msg="Decoding of NumberedSubaccount address to address info doesn't take into account SS58 format.",
+            msg="Address classification must check the expected SS58 format.",
         ):
             trevokeyless.decode_address(blockchain_address, ss58_format=42)
 
@@ -149,7 +149,7 @@ class TestKeylessAddresses(unittest.TestCase):
         self.assertEqual(
             encoded_address,
             blockchain_address,
-            "Default SS58 format for encoding of NamedSubaccount address is set to wrong value.",
+            "Named subaccount encoding must default to the Trevo Asset Hub SS58 format.",
         )
 
         encoded_address_ss58_42 = trevokeyless.encode_named_subaccount_address(
@@ -160,7 +160,7 @@ class TestKeylessAddresses(unittest.TestCase):
         self.assertEqual(
             encoded_address_ss58_42,
             blockchain_address_ss58_42,
-            "Encoding of an account name to a NamedSubaccount address doesn't take into account SS58 format.",
+            "Named subaccount encoding must use the requested SS58 format.",
         )
 
         ###
@@ -169,7 +169,7 @@ class TestKeylessAddresses(unittest.TestCase):
         self.assertEqual(
             address_data_1,
             (workspace_id, account_name),
-            "Default SS58 format for decoding of NamedSubaccount address is set to wrong value.",
+            "Decoding the named subaccount address must default to Trevo Asset Hub format.",
         )
 
         with self.assertRaisesRegex(
@@ -191,13 +191,13 @@ class TestKeylessAddresses(unittest.TestCase):
         self.assertEqual(
             decoded_address_info,
             expected_address_info,
-            "Default SS58 format for decoding of NamedSubaccount address is set to wrong value.",
+            "Decoding the named subaccount address must default to Trevo Asset Hub format.",
         )
 
         with self.assertRaisesRegex(
             ValueError,
             "^Expected SS58 format 42 but found 5335$",
-            msg="Decoding of NamedSubaccount address to address info doesn't take into account SS58 format.",
+            msg="Address classification must check the expected SS58 format.",
         ):
             trevokeyless.decode_address(blockchain_address, ss58_format=42)
 
@@ -211,7 +211,7 @@ class TestKeylessAddresses(unittest.TestCase):
         blockchain_address = "ttowKp8AmQuGfbBGikG2pbdYNnErhHRaLrdktJeZEfJVeVnTp"
         blockchain_address_ss58_42 = "5EqykH6EjAZ513RNK37NMagT2KPL4xr2vJXxGCRucbXqBSA7"
 
-        # The Trevo-format spelling decodes to the same info as decode_address, plus
+        # The Trevo Asset Hub address decodes to the same info as decode_address, plus
         # the format found in the address; the pair unpacks as a named tuple.
         info, ss58_format = trevokeyless.decode_address_with_format(blockchain_address)
         self.assertEqual(ss58_format, trevokeyless.SS58_FORMAT_TREVO_ASSET_HUB)

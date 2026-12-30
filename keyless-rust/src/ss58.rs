@@ -5,7 +5,7 @@
 //! (`blake2b_512(b"SS58PRE" ++ prefix ++ account_id)[0..2]`). See the
 //! [SS58 specification](https://docs.substrate.io/reference/address-formats/) for details.
 //!
-//! The Trevo chain uses the SS58 format [`SS58_FORMAT_TREVO_ASSET_HUB`] (5335).
+//! Trevo Asset Hub uses the SS58 format [`SS58_FORMAT_TREVO_ASSET_HUB`] (5335).
 
 // The prefix and checksum scheme follows the SS58 codec of Substrate's sp-core (Apache-2.0):
 // https://github.com/paritytech/polkadot-sdk/blob/polkadot-stable2407-2/substrate/primitives/core/src/crypto.rs
@@ -14,7 +14,7 @@ use crate::types::AccountId32;
 use alloc::string::String;
 use alloc::vec::Vec;
 
-/// SS58 format (network prefix) of the Trevo asset hub.
+/// SS58 format (network prefix) of the Trevo Asset Hub.
 pub const SS58_FORMAT_TREVO_ASSET_HUB: u16 = 5335;
 
 /// Largest valid SS58 format: the prefix encodes 14 bits.
@@ -265,7 +265,7 @@ impl AccountId32 {
         Ok(bs58::encode(payload).into_string())
     }
 
-    /// Encodes the account id as an SS58 address with the Trevo format
+    /// Encodes the account id as an SS58 address with the Trevo Asset Hub format
     /// ([`SS58_FORMAT_TREVO_ASSET_HUB`]).
     #[must_use]
     pub fn to_ss58check(&self) -> String {
@@ -365,7 +365,7 @@ impl AccountId32 {
         Ok(account)
     }
 
-    /// Decodes an SS58 address with the Trevo format ([`SS58_FORMAT_TREVO_ASSET_HUB`]).
+    /// Decodes an SS58 address with the Trevo Asset Hub format ([`SS58_FORMAT_TREVO_ASSET_HUB`]).
     ///
     /// Returns [`Ss58Error::UnexpectedFormat`] if the address is valid but carries a
     /// different format. Behaves like
@@ -378,9 +378,8 @@ impl AccountId32 {
 }
 
 /// Into a **human-readable** format (JSON, YAML, TOML…), `AccountId32` serializes as its
-/// SS58 address string in the Trevo format ([`SS58_FORMAT_TREVO_ASSET_HUB`]) — the address
-/// representation used by the Python and TypeScript trevokeyless libraries, and the one a
-/// person reading the document expects.
+/// SS58 address string in the Trevo Asset Hub format ([`SS58_FORMAT_TREVO_ASSET_HUB`]).
+/// This is the SS58 representation used by the Python and TypeScript libraries.
 ///
 /// Into a **binary** format (bincode, postcard, MessagePack…), it serializes as the raw 32
 /// account-id bytes. Those formats are for machines: the 49-character base58 text is four
@@ -404,9 +403,9 @@ impl serde::Serialize for AccountId32 {
     }
 }
 
-/// The mirror of [`Serialize`](serde::Serialize): from a human-readable format an SS58
-/// address string in the Trevo format ([`SS58_FORMAT_TREVO_ASSET_HUB`]); from a binary
-/// format the raw 32 account-id bytes.
+/// The mirror of [`Serialize`](serde::Serialize). Human-readable formats take an SS58
+/// address in Trevo Asset Hub format ([`SS58_FORMAT_TREVO_ASSET_HUB`]). Binary formats
+/// take the raw 32 account ID bytes.
 #[cfg(feature = "serde")]
 #[cfg_attr(docsrs, doc(cfg(feature = "serde")))]
 impl<'de> serde::Deserialize<'de> for AccountId32 {

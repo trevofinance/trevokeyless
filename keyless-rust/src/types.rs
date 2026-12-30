@@ -633,8 +633,8 @@ impl core::fmt::Display for KeylessDecodeError {
 ///
 /// Passed to [`encode_numbered_subaccount`](crate::encode_numbered_subaccount) and returned
 /// by [`decode_numbered_subaccount`](crate::decode_numbered_subaccount). A named struct plus
-/// distinct identifier newtypes prevents the Workspace and numbered subaccount IDs from being silently
-/// transposed. Mirrors the object-shaped TypeScript encoder input and the keyword-only Python
+/// distinct identifier newtypes prevents silently swapping the Workspace ID and numbered
+/// subaccount ID. Mirrors the object-shaped TypeScript encoder input and the keyword-only Python
 /// encoder arguments.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 #[cfg_attr(
@@ -645,7 +645,7 @@ impl core::fmt::Display for KeylessDecodeError {
 pub struct NumberedSubaccountIdentifiers {
     /// The Workspace ID embedded in the account.
     pub workspace_id: WorkspaceId,
-    /// The numbered subaccount id.
+    /// The numbered subaccount ID.
     pub numbered_subaccount_id: NumberedSubaccountId,
 }
 
@@ -690,11 +690,11 @@ impl NamedSubaccountIdentifiers {
     }
 }
 
-/// Decoded identity of a blockchain account.
+/// Account classification and any embedded keyless identifiers.
 ///
-/// Returned by [`decode_account_info`](crate::decode_account_info). The caller can
-/// pattern-match on this enum to determine whether an account is a regular (non-keyless)
-/// account or one of the three Trevo keyless variants, and to extract the embedded identifiers.
+/// Returned by [`decode_account_info`](crate::decode_account_info). Pattern-match on the enum
+/// to distinguish a regular account from a Workspace primary account, numbered subaccount,
+/// or named subaccount. A regular account has no recognized keyless encoding.
 ///
 /// # Consistency guarantees
 ///
@@ -750,7 +750,7 @@ pub enum BlockchainAccountInfo {
         account_id: AccountId32,
         /// The Workspace ID embedded in the account.
         workspace_id: WorkspaceId,
-        /// The numbered subaccount id.
+        /// The numbered subaccount ID.
         numbered_subaccount_id: NumberedSubaccountId,
     },
     /// A named subaccount of a Workspace. The `account_name` is embedded verbatim in the
@@ -821,7 +821,7 @@ impl BlockchainAccountInfo {
         }
     }
 
-    /// Returns `true` if this is a keyless account (Workspace, NumberedSubaccount, or NamedSubaccount).
+    /// Returns `true` for a Workspace primary account, numbered subaccount, or named subaccount.
     #[must_use]
     pub fn is_keyless_account(&self) -> bool {
         !matches!(self, Self::Regular { .. })

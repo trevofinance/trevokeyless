@@ -18,14 +18,14 @@ fn test_workspace_primary_account() {
     let encoded_account_id = encode_workspace_primary_account(workspace_id);
     assert_eq!(
         encoded_account_id, account_id,
-        "Couldn't encode Workspace ID to Primary account."
+        "Workspace ID must derive the Workspace primary account."
     );
 
     let decoded_workspace_id = decode_workspace_primary_account(&account_id);
     assert_eq!(
         decoded_workspace_id.unwrap(),
         workspace_id,
-        "Couldn't decode Primary account to Workspace ID."
+        "Decoding the Workspace primary account must recover the Workspace ID."
     );
 
     let decoded_account_info = decode_account_info(&account_id);
@@ -35,7 +35,7 @@ fn test_workspace_primary_account() {
             account_id,
             workspace_id
         },
-        "Couldn't decode Primary account to account info."
+        "The account ID must classify as the Workspace primary account."
     );
 
     #[cfg(feature = "ss58")]
@@ -44,12 +44,12 @@ fn test_workspace_primary_account() {
         assert_eq!(
             account_id.to_ss58check(),
             blockchain_account,
-            "Couldn't encode Primary account to SS58 address."
+            "The Workspace primary account must encode to the expected SS58 address."
         );
         assert_eq!(
             AccountId32::from_ss58check(blockchain_account).unwrap(),
             account_id,
-            "Couldn't decode SS58 address to Primary account."
+            "The SS58 address must decode to the Workspace primary account ID."
         );
     }
 }
@@ -67,7 +67,7 @@ fn test_numbered_subaccount() {
     let encoded_account_id = encode_numbered_subaccount(identifiers);
     assert_eq!(
         encoded_account_id, account_id,
-        "Couldn't encode numbered subaccount ID to numbered subaccount."
+        "The Workspace ID and numbered subaccount ID must derive the numbered subaccount."
     );
 
     let decoded_ids = decode_numbered_subaccount(&account_id);
@@ -77,7 +77,7 @@ fn test_numbered_subaccount() {
             workspace_id,
             numbered_subaccount_id
         },
-        "Couldn't decode numbered subaccount to numbered subaccount ID."
+        "Decoding the numbered subaccount must recover the Workspace ID and numbered subaccount ID."
     );
 
     let decoded_account_info = decode_account_info(&account_id);
@@ -88,7 +88,7 @@ fn test_numbered_subaccount() {
             workspace_id,
             numbered_subaccount_id
         },
-        "Couldn't decode numbered subaccount to account info."
+        "The account ID must classify as the numbered subaccount."
     );
 
     #[cfg(feature = "ss58")]
@@ -102,7 +102,7 @@ fn test_numbered_subaccount() {
         assert_eq!(
             AccountId32::from_ss58check(blockchain_account).unwrap(),
             account_id,
-            "Couldn't decode SS58 address to numbered subaccount."
+            "The SS58 address must decode to the raw account ID of the numbered subaccount."
         );
     }
 }
@@ -120,17 +120,17 @@ fn test_named_subaccount() {
         encode_named_subaccount(NamedSubaccountIdentifiers::new(workspace_id, account_name));
     assert_eq!(
         encoded_account_id, account_id,
-        "Couldn't encode named subaccount ID to named subaccount."
+        "The Workspace ID and account name must derive the named subaccount."
     );
 
-    let decoded_ids = decode_named_subaccount(&account_id);
+    let decoded_identifiers = decode_named_subaccount(&account_id);
     assert_eq!(
-        decoded_ids.unwrap(),
+        decoded_identifiers.unwrap(),
         NamedSubaccountIdentifiers {
             workspace_id,
             account_name
         },
-        "Couldn't decode named subaccount to NamedSubaccount ID."
+        "Decoding the named subaccount must recover the Workspace ID and account name."
     );
 
     let decoded_account_info = decode_account_info(&account_id);
@@ -241,7 +241,7 @@ fn test_mismatch_of_account_type() {
             expected: AccountType::NumberedSubaccount,
             found: AccountType::Primary
         },
-        "Primary account can not be considered as a numbered subaccount"
+        "The numbered subaccount decoder must reject a Workspace primary account"
     );
     assert_eq!(
         decode_named_subaccount(&account_aa).unwrap_err(),
@@ -249,7 +249,7 @@ fn test_mismatch_of_account_type() {
             expected: AccountType::NamedSubaccount,
             found: AccountType::Primary
         },
-        "Primary account can not be considered as a named subaccount"
+        "The named subaccount decoder must reject a Workspace primary account"
     );
 
     let account_ta = encode_numbered_subaccount(NumberedSubaccountIdentifiers::new(
@@ -310,7 +310,7 @@ fn test_mismatch_of_account_type() {
 fn test_is_keyless_account() {
     assert!(
         is_keyless_account(&encode_workspace_primary_account(WorkspaceId::new(1))),
-        "Primary account must be keyless"
+        "The Workspace primary account must be keyless"
     );
     assert!(
         is_keyless_account(&encode_numbered_subaccount(
@@ -388,9 +388,8 @@ fn test_tampered_checksum_falls_back_to_regular() {
 
 #[test]
 fn test_named_subaccount_decode_invalid_charset_falls_back_to_regular() {
-    // Construct a named subaccount with a valid checksum but name bytes that contain a character
-    // outside VALID_CHARS (0x00 = null byte). This exercises the fall-through in
-    // decode_account_info that returns Regular when AccountName::try_from fails.
+    // Construct a named subaccount layout with a valid checksum and an invalid account name.
+    // Classification returns Regular when AccountName::try_from rejects the name bytes.
     let mut open_part = [0u8; 15];
     open_part[0..4].copy_from_slice(&1u32.to_le_bytes()); // WorkspaceId = 1
     open_part[4] = NAMED_SUBACCOUNT_IDENTIFIER;
@@ -408,7 +407,7 @@ fn test_named_subaccount_decode_invalid_charset_falls_back_to_regular() {
         BlockchainAccountInfo::Regular {
             account_id: account
         },
-        "named subaccount with valid checksum but invalid charset must decode as Regular"
+        "A named subaccount layout with invalid account name bytes must classify as Regular"
     );
     assert!(!is_keyless_account(&account));
 }

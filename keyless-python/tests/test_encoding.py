@@ -19,7 +19,7 @@ class TestKeylessAddresses(unittest.TestCase):
         self.assertEqual(
             encoded_address,
             blockchain_address,
-            "Couldn't encode Workspace ID to Primary address.",
+            "Workspace ID must encode to the address of the Workspace primary account.",
         )
 
         decoded_workspace_id = trevokeyless.decode_workspace_primary_address(
@@ -28,7 +28,7 @@ class TestKeylessAddresses(unittest.TestCase):
         self.assertEqual(
             decoded_workspace_id,
             workspace_id,
-            "Couldn't decode Primary address to Workspace ID.",
+            "The address of the Workspace primary account must decode to the Workspace ID.",
         )
 
         decoded_address_info = trevokeyless.decode_address(blockchain_address, ss58_format=ss58_format)
@@ -40,7 +40,7 @@ class TestKeylessAddresses(unittest.TestCase):
         self.assertEqual(
             decoded_address_info,
             expected_address_info,
-            "Couldn't decode Primary address to address info.",
+            "The address must classify as the Workspace primary account.",
         )
 
     def test_numbered_subaccount_address(self: "TestKeylessAddresses") -> None:
@@ -61,7 +61,7 @@ class TestKeylessAddresses(unittest.TestCase):
         self.assertEqual(
             encoded_address,
             blockchain_address,
-            "Couldn't encode NumberedSubaccount address ID to NumberedSubaccount address.",
+            "The Workspace ID and numbered subaccount ID must encode to the numbered subaccount address.",
         )
 
         numbered_subaccount_address_data = trevokeyless.decode_numbered_subaccount_address(
@@ -70,9 +70,9 @@ class TestKeylessAddresses(unittest.TestCase):
         self.assertEqual(
             numbered_subaccount_address_data,
             (workspace_id, numbered_subaccount_id),
-            "Couldn't decode NumberedSubaccount address to Workspace ID & NumberedSubaccount address ID.",
+            "The numbered subaccount address must decode to the Workspace ID and numbered subaccount ID.",
         )
-        # NamedSubaccount-field access (the result is a NamedTuple, still tuple-compatible above).
+        # Access the NamedTuple fields by name.
         self.assertEqual(numbered_subaccount_address_data.workspace_id, workspace_id)
         self.assertEqual(numbered_subaccount_address_data.numbered_subaccount_id, numbered_subaccount_id)
 
@@ -86,7 +86,7 @@ class TestKeylessAddresses(unittest.TestCase):
         self.assertEqual(
             decoded_address_info,
             expected_address_info,
-            "Couldn't decode NumberedSubaccount address to address info.",
+            "The address must classify as the numbered subaccount.",
         )
 
     def test_named_subaccount_address(self: "TestKeylessAddresses") -> None:
@@ -107,7 +107,7 @@ class TestKeylessAddresses(unittest.TestCase):
         self.assertEqual(
             encoded_address,
             blockchain_address,
-            "Couldn't encode name of a NamedSubaccount address to NamedSubaccount address.",
+            "The Workspace ID and account name must encode to the named subaccount address.",
         )
 
         named_subaccount_address_data = trevokeyless.decode_named_subaccount_address(
@@ -116,9 +116,9 @@ class TestKeylessAddresses(unittest.TestCase):
         self.assertEqual(
             named_subaccount_address_data,
             (workspace_id, account_name),
-            "Couldn't decode NamedSubaccount address to Workspace ID & account name.",
+            "The named subaccount address must decode to the Workspace ID and account name.",
         )
-        # NamedSubaccount-field access (the result is a NamedTuple, still tuple-compatible above).
+        # Access the NamedTuple fields by name.
         self.assertEqual(named_subaccount_address_data.workspace_id, workspace_id)
         self.assertEqual(named_subaccount_address_data.account_name, account_name)
 
@@ -132,7 +132,7 @@ class TestKeylessAddresses(unittest.TestCase):
         self.assertEqual(
             decoded_address_info,
             expected_address_info,
-            "Couldn't decode NamedSubaccount address to address info.",
+            "The address must classify as the named subaccount.",
         )
 
     def test_named_subaccount_address_with_invalid_charset_decodes_as_regular(self: "TestKeylessAddresses") -> None:
@@ -140,7 +140,7 @@ class TestKeylessAddresses(unittest.TestCase):
 
         # Anyone can construct an account id that carries a valid checksum over arbitrary
         # name bytes - no private key is needed. Such an address must decode as Regular,
-        # not as NamedSubaccount with a malformed name (and must not raise UnicodeDecodeError).
+        # not as a named subaccount with a malformed name (and must not raise UnicodeDecodeError).
         invalid_names = [
             b"\x00nvalid123",  # control character
             b"\xffnvalid123",  # not valid UTF-8
@@ -160,7 +160,7 @@ class TestKeylessAddresses(unittest.TestCase):
             self.assertEqual(
                 decoded_address_info.account_type,
                 trevokeyless.AccountType.Regular,
-                f"NamedSubaccount address with invalid name bytes {invalid_name_bytes!r} must decode as Regular.",
+                f"An address with invalid account name bytes {invalid_name_bytes!r} must classify as Regular.",
             )
             self.assertIsInstance(decoded_address_info, trevokeyless.RegularAccountInfo)
             self.assertFalse(hasattr(decoded_address_info, "workspace_id"))
@@ -169,7 +169,7 @@ class TestKeylessAddresses(unittest.TestCase):
             with self.assertRaisesRegex(
                 ValueError,
                 "^Provided address is not a NamedSubaccount address but is a Regular address$",
-                msg="NamedSubaccount address with invalid name bytes must not decode as a named subaccount address.",
+                msg="The named subaccount decoder must reject an address with invalid account name bytes.",
             ):
                 trevokeyless.decode_named_subaccount_address(address, ss58_format=ss58_format)
 
@@ -185,21 +185,21 @@ class TestKeylessAddresses(unittest.TestCase):
         with self.assertRaisesRegex(
             ValueError,
             "^Provided address is not a Primary address but is a Regular address$",
-            msg="Decoding of regular address as a Workspace primary address failed.",
+            msg="The Workspace primary account decoder must reject an address classified as Regular.",
         ):
             trevokeyless.decode_workspace_primary_address(regular_address, ss58_format=ss58_format)
 
         with self.assertRaisesRegex(
             ValueError,
             "^Provided address is not a NumberedSubaccount address but is a Regular address$",
-            msg="Decoding of regular address as a NumberedSubaccount address failed.",
+            msg="The numbered subaccount decoder must reject an address classified as Regular.",
         ):
             trevokeyless.decode_numbered_subaccount_address(regular_address, ss58_format=ss58_format)
 
         with self.assertRaisesRegex(
             ValueError,
             "^Provided address is not a NamedSubaccount address but is a Regular address$",
-            msg="Decoding of regular address as a NamedSubaccount address failed.",
+            msg="The named subaccount decoder must reject an address classified as Regular.",
         ):
             trevokeyless.decode_named_subaccount_address(regular_address, ss58_format=ss58_format)
 

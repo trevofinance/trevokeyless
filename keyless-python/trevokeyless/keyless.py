@@ -2,9 +2,9 @@
 
 This module provides functionality for encoding and decoding keyless addresses.
 
-A keyless address is a type of address that doesn't rely on cryptographic key pairs for identification.
-Instead, it is derived from a combination of identifiers and checksums, making it suitable for various
-use cases such as tracking and verification.
+A keyless account is derived from a Workspace ID and, for a subaccount, its number or name.
+Decoding classifies the account and recovers its embedded identifiers. Workspace existence,
+issuer identity, signing authority, and access permissions require separate evidence.
 
 Examples:
     # Encode a Workspace primary address
@@ -50,7 +50,7 @@ NAMED_SUBACCOUNT_IDENTIFIER = 3
 _HEX_ACCOUNT_ID = re.compile(r"0x[0-9a-fA-F]{64}")
 
 
-# Types of address identifiers
+# Types of embedded keyless identifiers
 BlockchainAddress: TypeAlias = str
 BlockchainAccountId: TypeAlias = str
 SS58Format: TypeAlias = int
@@ -160,8 +160,8 @@ class AccountTypeMismatchError(ValueError):
     is identical to the TypeScript implementation's.
 
     Attributes:
-        expected (AccountType): The address type required by the caller.
-        found (AccountType): The actual classification of the address.
+        expected (AccountType): The account type required by the caller.
+        found (AccountType): The account type found by classification.
     """
 
     def __init__(self, expected: AccountType, found: AccountType) -> None:
@@ -401,7 +401,7 @@ class Ss58FormatMismatchError(Ss58Error):
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class RegularAccountInfo:
-    """Decoded identity of a regular (non-keyless) account."""
+    """Account information for an ID with no recognized keyless encoding."""
 
     address: BlockchainAddress | None
     account_id: BlockchainAccountId
@@ -410,7 +410,7 @@ class RegularAccountInfo:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class WorkspacePrimaryAccountInfo:
-    """Decoded identity of a Workspace primary account."""
+    """Account information for a Workspace primary account, including its Workspace ID."""
 
     address: BlockchainAddress | None
     account_id: BlockchainAccountId
@@ -420,7 +420,7 @@ class WorkspacePrimaryAccountInfo:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class NumberedSubaccountInfo:
-    """Decoded identity of a numbered subaccount."""
+    """Account information for a numbered subaccount, including its Workspace ID and numbered subaccount ID."""
 
     address: BlockchainAddress | None
     account_id: BlockchainAccountId
@@ -431,7 +431,7 @@ class NumberedSubaccountInfo:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class NamedSubaccountInfo:
-    """Decoded identity of a named subaccount."""
+    """Account information for a named subaccount, including its Workspace ID and account name."""
 
     address: BlockchainAddress | None
     account_id: BlockchainAccountId
@@ -443,7 +443,7 @@ class NamedSubaccountInfo:
 BlockchainAccountInfo: TypeAlias = (
     RegularAccountInfo | WorkspacePrimaryAccountInfo | NumberedSubaccountInfo | NamedSubaccountInfo
 )
-"""Immutable, per-variant decoded account identity.
+"""Immutable account information discriminated by account type.
 
 Every variant contains only the identifiers valid for that account type, so callers
 cannot construct contradictory states such as a Regular account with a Workspace ID.
@@ -889,7 +889,7 @@ def decode_numbered_subaccount_address(
 
 def decode_numbered_subaccount_account_id(account_id: BlockchainAccountId) -> DecodedNumberedSubaccountAddress:
     """
-    Decode a raw numbered subaccount id (the `0x` + 64 hex interchange form).
+    Decode the raw account ID of a numbered subaccount (the `0x` + 64 hex interchange form).
 
     The account-id counterpart of `decode_numbered_subaccount_address`, mirroring
     `decode_numbered_subaccount` of the Rust implementation.
@@ -1325,9 +1325,9 @@ def is_keyless_address(
     blockchain_address: BlockchainAddress, *, ss58_format: SS58Format = SS58_FORMAT_TREVO_ASSET_HUB
 ) -> bool:
     """
-    Returns True if the address passes the keyless checksum verification (Primary,
-    NumberedSubaccount, or NamedSubaccount), False for any other (Regular) address - including a NamedSubaccount
-    layout whose checksum is valid but whose name bytes fail charset validation.
+    Returns True if the address decodes to a recognized keyless account. An account
+    classified as `Regular` returns False, including a named subaccount layout with a
+    valid checksum and invalid account name bytes.
 
     Mirrors `is_keyless_account` of the Rust implementation. Accepts SS58 addresses
     only and raises (rather than returning False) when the input cannot be decoded at
@@ -1351,9 +1351,9 @@ def is_keyless_address(
 
 def is_keyless_account_id(account_id: BlockchainAccountId) -> bool:
     """
-    Returns True if the raw account id passes the keyless checksum verification (Primary,
-    NumberedSubaccount, or NamedSubaccount), False for a Regular account id - including a NamedSubaccount layout
-    whose checksum is valid but whose name bytes fail charset validation.
+    Returns True if the raw account ID has a recognized keyless encoding. An account
+    classified as `Regular` returns False, including a named subaccount layout with a
+    valid checksum and invalid account name bytes.
 
     The account-id counterpart of `is_keyless_address`: it classifies the raw `0x` + 64
     hex account id form (which carries no SS58 format) instead of an SS58 address, and is

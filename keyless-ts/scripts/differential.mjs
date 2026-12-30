@@ -62,15 +62,17 @@ function normalizedError(error) {
 }
 
 function encodeResult(testCase) {
-  const workspace = workspaceId(testCase.workspace_id);
+  const inputWorkspaceId = workspaceId(testCase.workspace_id);
   let accountId;
   switch (testCase.kind) {
     case "primary":
-      accountId = encodeWorkspacePrimaryAccountId({ workspaceId: workspace });
+      accountId = encodeWorkspacePrimaryAccountId({
+        workspaceId: inputWorkspaceId,
+      });
       break;
     case "numbered_subaccount":
       accountId = encodeNumberedSubaccountAccountId({
-        workspaceId: workspace,
+        workspaceId: inputWorkspaceId,
         numberedSubaccountId: numberedSubaccountId(
           testCase.numbered_subaccount_id,
         ),
@@ -78,7 +80,7 @@ function encodeResult(testCase) {
       break;
     case "named_subaccount":
       accountId = encodeNamedSubaccountAccountId({
-        workspaceId: workspace,
+        workspaceId: inputWorkspaceId,
         accountName: testCase.account_name,
       });
       break;

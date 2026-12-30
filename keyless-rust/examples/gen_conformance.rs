@@ -230,7 +230,7 @@ fn main() {
         ));
     }
 
-    // 2. NumberedSubaccount encoding vectors: random id pairs plus the boundary combinations.
+    // 2. Numbered subaccount encoding vectors: random ID pairs plus the boundary combinations.
     let mut rng = Rng(0xC0DE_0002);
     let mut numbered_subaccount: Vec<String> = Vec::new();
     for (workspace_id, numbered_subaccount_id) in (0..60)
@@ -245,7 +245,7 @@ fn main() {
         ));
     }
 
-    // 3. NamedSubaccount encoding vectors: random names plus charset boundary names.
+    // 3. Named subaccount encoding vectors: random names plus charset boundary names.
     let mut rng = Rng(0xC0DE_0003);
     let mut named_subaccount: Vec<String> = Vec::new();
     let boundary_names = [
@@ -449,7 +449,7 @@ fn main() {
     // the repository README). Every implementation must decode these to the same
     // account id and format, while its encoder keeps producing the canonical one-byte
     // form, so the vectors are decode-only. Formats >= 64 have no second spelling (the
-    // two-byte prefix is their canonical form), so the Trevo format is unaffected.
+    // two-byte prefix is their canonical form), so Trevo Asset Hub format is unaffected.
     let mut rng = Rng(0xC0DE_0009);
     let mut ss58_decode_only: Vec<String> = Vec::new();
     for format in [0u16, 1, 42, 45, 63] {
@@ -495,7 +495,7 @@ fn main() {
     let account_id = workspace_primary_account(123);
     let canonical_address = account_id.to_ss58check();
     let account: [u8; 32] = account_id.into();
-    let trevo_prefix = format_prefix(SS58_FORMAT_TREVO_ASSET_HUB);
+    let asset_hub_prefix = format_prefix(SS58_FORMAT_TREVO_ASSET_HUB);
     let payload = |prefix: &[u8], data: &[u8]| [prefix, data].concat();
     // A canonically checksummed address of `account` under `prefix`, with the last
     // checksum byte flipped.
@@ -507,11 +507,11 @@ fn main() {
         data[last] ^= 0xFF;
         bs58::encode(data).into_string()
     };
-    let trevo = SS58_FORMAT_TREVO_ASSET_HUB;
+    let asset_hub_format = SS58_FORMAT_TREVO_ASSET_HUB;
     let ss58_invalid: Vec<(String, u16, &str, &str)> = vec![
         (
-            raw_ss58(&payload(&trevo_prefix, &account), 1),
-            trevo,
+            raw_ss58(&payload(&asset_hub_prefix, &account), 1),
+            asset_hub_format,
             "InvalidLength",
             "canonical account with a truncated one-byte checksum (decoded length 35)",
         ),
@@ -528,29 +528,29 @@ fn main() {
             "33-byte payload under a single-byte prefix (decoded length 36, within the address length bound)",
         ),
         (
-            raw_ss58(&payload(&trevo_prefix, &account[..31]), 2),
-            trevo,
+            raw_ss58(&payload(&asset_hub_prefix, &account[..31]), 2),
+            asset_hub_format,
             "InvalidLength",
             "31-byte account id with a full checksum (decoded length 35)",
         ),
         (
             raw_ss58(
-                &payload(&trevo_prefix, &[account.as_slice(), &[0u8]].concat()),
+                &payload(&asset_hub_prefix, &[account.as_slice(), &[0u8]].concat()),
                 2,
             ),
-            trevo,
+            asset_hub_format,
             "InvalidLength",
             "33-byte payload (ECDSA-style public key, decoded length 37)",
         ),
         (
-            raw_ss58(&payload(&trevo_prefix, &[7u8; 8]), 1),
-            trevo,
+            raw_ss58(&payload(&asset_hub_prefix, &[7u8; 8]), 1),
+            asset_hub_format,
             "InvalidLength",
             "8-byte account-index payload (decoded length 11)",
         ),
         (
-            raw_ss58(&payload(&trevo_prefix, &account), 0),
-            trevo,
+            raw_ss58(&payload(&asset_hub_prefix, &account), 0),
+            asset_hub_format,
             "InvalidLength",
             "canonical account with no checksum at all (decoded length 34)",
         ),
@@ -559,8 +559,8 @@ fn main() {
             // prefix, but the bytes split as prefix + 31-byte account + 3-byte checksum.
             // A decoder that derives the structure from the total length reads the last
             // two bytes as the checksum of the first 34 and must find a mismatch.
-            raw_ss58(&payload(&trevo_prefix, &account[..31]), 3),
-            trevo,
+            raw_ss58(&payload(&asset_hub_prefix, &account[..31]), 3),
+            asset_hub_format,
             "InvalidChecksum",
             "31-byte account with a three-byte checksum (decoded length 36, the canonical length class)",
         ),
@@ -584,27 +584,26 @@ fn main() {
         ),
         (
             raw_ss58(&payload(&[0x80u8], &account), 2),
-            trevo,
+            asset_hub_format,
             "InvalidFormat",
             "first byte 0x80: not a valid SS58 prefix encoding",
         ),
         (
-            // The canonical Trevo two-byte prefix with the high bit set on its first byte
-            // (0x75 -> 0xF5). A decoder that masks the prefix tag bits instead of
-            // validating them would read the same format 5335 — and the checksum is valid
-            // over the crafted payload — giving every account a second spelling.
+            // The two-byte SS58 prefix for Trevo Asset Hub with the high bit set
+            // on its first byte (0x75 -> 0xF5). The decoder must reject the invalid
+            // prefix even though the checksum matches the payload.
             {
-                let mut prefix = trevo_prefix.clone();
+                let mut prefix = asset_hub_prefix.clone();
                 prefix[0] |= 0b1000_0000;
                 raw_ss58(&payload(&prefix, &account), 2)
             },
-            trevo,
+            asset_hub_format,
             "InvalidFormat",
             "first byte 0xF5: two-byte Trevo prefix with the high bit set",
         ),
         (
-            tampered(&trevo_prefix),
-            trevo,
+            tampered(&asset_hub_prefix),
+            asset_hub_format,
             "InvalidChecksum",
             "canonical address with the last checksum byte flipped",
         ),
@@ -612,7 +611,7 @@ fn main() {
             // A fully valid address of a non-expected format: the one rejection whose
             // kind is the format mismatch itself.
             account_id.to_ss58check_with_version(42).unwrap(),
-            trevo,
+            asset_hub_format,
             "UnexpectedFormat",
             "valid format-42 address, decoded expecting the Trevo format",
         ),
@@ -640,20 +639,20 @@ fn main() {
             // here (as the Python implementation once did) would claim that a corrupt
             // string is a valid address of another network.
             tampered(&[42u8]),
-            trevo,
+            asset_hub_format,
             "InvalidChecksum",
             "format-42 address with the last checksum byte flipped, decoded expecting the Trevo format",
         ),
         (
             // Same ordering for structural failures of a non-expected format.
             raw_ss58(&payload(&[42u8], &account[..31]), 2),
-            trevo,
+            asset_hub_format,
             "InvalidLength",
             "format-42 31-byte payload with a full checksum, decoded expecting the Trevo format",
         ),
         (
             "1".repeat(51),
-            trevo,
+            asset_hub_format,
             "InvalidLength",
             "longer than any valid address of a 32-byte account id",
         ),
@@ -663,14 +662,14 @@ fn main() {
             // over-approximation) and must then fail the structural length check — it
             // decodes to 50 zero bytes.
             "1".repeat(50),
-            trevo,
+            asset_hub_format,
             "InvalidLength",
             "exactly at the 50-character pre-decode bound; structurally invalid (decodes to 50 zero bytes)",
         ),
-        (String::new(), trevo, "InvalidLength", "empty string"),
+        (String::new(), asset_hub_format, "InvalidLength", "empty string"),
         (
             "0OIl".to_string(),
-            trevo,
+            asset_hub_format,
             "InvalidBase58",
             "characters outside the base58 alphabet",
         ),
@@ -679,13 +678,13 @@ fn main() {
         // account additional accepted spellings.
         (
             format!("{canonical_address} "),
-            trevo,
+            asset_hub_format,
             "InvalidBase58",
             "canonical address with a trailing space",
         ),
         (
             format!(" {canonical_address}"),
-            trevo,
+            asset_hub_format,
             "InvalidBase58",
             "canonical address with a leading space",
         ),
@@ -694,7 +693,7 @@ fn main() {
             // trimming decoder may treat tabs differently, and NUL is where C-string APIs
             // truncate. Both must classify exactly like any other out-of-alphabet byte.
             format!("{canonical_address}\t"),
-            trevo,
+            asset_hub_format,
             "InvalidBase58",
             "canonical address with a trailing tab",
         ),
@@ -704,7 +703,7 @@ fn main() {
                 &canonical_address[..20],
                 &canonical_address[21..]
             ),
-            trevo,
+            asset_hub_format,
             "InvalidBase58",
             "canonical address with one character replaced by NUL",
         ),
@@ -722,7 +721,7 @@ fn main() {
                     }
                 })
                 .collect::<String>(),
-            trevo,
+            asset_hub_format,
             "InvalidBase58",
             "case-swapped spelling of a canonical address",
         ),
@@ -731,13 +730,13 @@ fn main() {
             // from the all-garbage "0OIl" vector: the string is canonical except for one
             // character, so decoders that sanitize instead of reject would accept it.
             format!("{}0{}", &canonical_address[..20], &canonical_address[21..]),
-            trevo,
+            asset_hub_format,
             "InvalidBase58",
             "canonical address with one character replaced by '0' (outside the base58 alphabet)",
         ),
         (
             format!("{}I{}", &canonical_address[..20], &canonical_address[21..]),
-            trevo,
+            asset_hub_format,
             "InvalidBase58",
             "canonical address with one character replaced by 'I' (outside the base58 alphabet)",
         ),
@@ -748,19 +747,19 @@ fn main() {
         // (code points in Python, UTF-16 units in TypeScript).
         (
             "é".repeat(26),
-            trevo,
+            asset_hub_format,
             "InvalidLength",
             "26 two-byte UTF-8 characters: 26 code points but 52 bytes, over the 50-byte bound",
         ),
         (
             "𝄞".repeat(26),
-            trevo,
+            asset_hub_format,
             "InvalidLength",
             "26 four-byte UTF-8 characters: 52 UTF-16 units and 104 bytes, over the 50-byte bound",
         ),
         (
             "é".to_string(),
-            trevo,
+            asset_hub_format,
             "InvalidBase58",
             "single non-ASCII character, within the length bound",
         ),
@@ -786,13 +785,13 @@ fn main() {
         ),
         (
             raw_ss58(&payload(&[0x80u8], &account[..8]), 2),
-            trevo,
+            asset_hub_format,
             "InvalidFormat",
             "first byte 0x80 over an 8-byte truncated account: the unparsable prefix wins over the length",
         ),
         (
             raw_ss58(&[0b0100_0000u8], 0),
-            trevo,
+            asset_hub_format,
             "InvalidLength",
             "lone two-byte-prefix first byte (decoded length 1): too short to parse a format at all",
         ),

@@ -1,7 +1,6 @@
 # Trevo Keyless Address Encoding and Decoding Library
 
-This library provides functions for encoding and decoding keyless addresses used by the Trevo blockchain:
-addresses for Workspace primary accounts, numbered subaccounts, and named subaccounts.
+This library encodes and decodes Trevo Asset Hub addresses for Workspace primary accounts, numbered subaccounts, and named subaccounts.
 
 A **keyless address** is the SS58 representation of a 32-byte account ID derived from a
 Workspace ID, an account type, and, for a subaccount, a number or name. Decoding recovers
@@ -111,7 +110,7 @@ TypeScript users can additionally import the type-only declarations `AccountName
 `Ss58ErrorKind`, and `AccountNameErrorKind` (types are erased at runtime, so they are
 not available from `require`), plus the readability aliases `BlockchainAddress` /
 `BlockchainAccountId` / `Ss58Format` (plain `string` / `string` / `number` — the
-Python package exports the same aliases). The branded types prevent Workspace and NumberedSubaccount
+Python package exports the same aliases). The branded types prevent Workspace and numbered subaccount
 identifiers from being transposed, and keep an unvalidated account name out of the
 encoders: `workspaceId()`, `numberedSubaccountId()` and `accountName()` validate a value once
 and brand it. Their non-throwing counterparts `isWorkspaceId()`, `isNumberedSubaccountId()`
@@ -134,9 +133,9 @@ console.log(isAccountName("Hot Wallet")); // false: the space is outside the cha
 Example for Workspace primary addresses:
 
 ```javascript
-const workspace = workspaceId(123);
+const exampleWorkspaceId = workspaceId(123);
 const encodedWorkspacePrimaryAddress = encodeWorkspacePrimaryAddress({
-  workspaceId: workspace,
+  workspaceId: exampleWorkspaceId,
 });
 console.log(
   "Encoded Workspace primary address:",
@@ -160,10 +159,10 @@ console.log(
 Example for numbered subaccount addresses
 
 ```javascript
-const workspace = workspaceId(123);
+const exampleWorkspaceId = workspaceId(123);
 const subaccountNumber = numberedSubaccountId(456);
 const encodedNumberedSubaccountAddress = encodeNumberedSubaccountAddress({
-  workspaceId: workspace,
+  workspaceId: exampleWorkspaceId,
   numberedSubaccountId: subaccountNumber,
 });
 console.log(
@@ -174,13 +173,17 @@ console.log(
 const decodedNumberedSubaccount = decodeNumberedSubaccountAddress(
   encodedNumberedSubaccountAddress,
 );
-console.log("Decoded numbered subaccount ID:", decodedNumberedSubaccount);
+// { workspaceId: 123, numberedSubaccountId: 456 }
+console.log(
+  "Decoded numbered subaccount identifiers:",
+  decodedNumberedSubaccount,
+);
 
 const decodedNumberedSubaccountAddress = decodeAddress(
   encodedNumberedSubaccountAddress,
 );
 console.log(
-  "Decoded numbered subaccount address:",
+  "Numbered subaccount classification:",
   decodedNumberedSubaccountAddress,
 );
 ```
@@ -188,10 +191,10 @@ console.log(
 Example for named subaccount addresses
 
 ```javascript
-const workspace = workspaceId(123);
+const exampleWorkspaceId = workspaceId(123);
 const name = accountName("hot-wallet");
 const encodedNamedSubaccountAddress = encodeNamedSubaccountAddress({
-  workspaceId: workspace,
+  workspaceId: exampleWorkspaceId,
   accountName: name,
 });
 console.log(
@@ -199,15 +202,16 @@ console.log(
   encodedNamedSubaccountAddress,
 );
 
-const decodedAddressName = decodeNamedSubaccountAddress(
+const decodedNamedSubaccount = decodeNamedSubaccountAddress(
   encodedNamedSubaccountAddress,
 );
-console.log("Decoded address name:", decodedAddressName);
+// { workspaceId: 123, accountName: "hot-wallet" }
+console.log("Decoded named subaccount identifiers:", decodedNamedSubaccount);
 
 const decodedNamedSubaccountAddress = decodeAddress(
   encodedNamedSubaccountAddress,
 );
-console.log("Decoded named subaccount address:", decodedNamedSubaccountAddress);
+console.log("Named subaccount classification:", decodedNamedSubaccountAddress);
 ```
 
 Account names are case-sensitive: `Treasury-1` and `treasury-1` are two different accounts
@@ -251,7 +255,7 @@ console.log(info.workspaceId); // 123
 ```
 
 Encode a raw account id as an address (the reverse direction: render an account id,
-e.g. from chain state, as its canonical SS58 address, in the Trevo format by default)
+e.g. from chain state, as its canonical SS58 address, in Trevo Asset Hub format by default)
 
 ```javascript
 const address = encodeAddress(
@@ -332,8 +336,8 @@ address is distinguished from malformed input.
 ```javascript
 const assert = require("node:assert");
 
-// A valid address of a foreign network (SS58 format 42, not Trevo's 5335) is reported as
-// a format mismatch, never silently accepted.
+// An address in SS58 format 42 is rejected when the decoder expects
+// Trevo Asset Hub format (5335).
 try {
   decodeAddress("5EqykH6EjAZ513RNK37NMagT2KPL4xr2vJXxGCRucbXqBSA7");
   throw new Error("a foreign-format address must not decode");
@@ -359,9 +363,9 @@ try {
 ## Accepted input and errors
 
 `decodeAddress` (and `isKeylessAddress` and the typed decoders) accept an SS58 address
-string of a 32-byte account id in the expected SS58 format (5335, the Trevo asset hub,
-by default). `decodeAddressWithFormat` accepts an address of _any_ (non-reserved)
-format and returns the format found in the address alongside the classification — the
+string of a 32-byte account ID in the expected SS58 format. The default is Trevo
+Asset Hub format (5335). `decodeAddressWithFormat` accepts an address of _any_
+non-reserved format and returns the format found in the address alongside the classification — the
 entry point for addresses whose format is not known up front (prefer `decodeAddress`
 otherwise). A raw account id (`0x` followed by exactly 64 hex characters) is
 classified with `decodeAccountId` instead; raw account bytes carry no SS58 format, so

@@ -29,7 +29,7 @@ const ACCOUNT_NAME_ALLOWED_CHARS = /^[0-9a-zA-Z\-#]+$/;
 
 // A 256-entry byte -> allowed lookup, derived once from ACCOUNT_NAME_ALLOWED_CHARS so the
 // two cannot drift. isValidAccountNameBytes indexes it per byte instead of allocating a
-// String.fromCharCode and running the regex ten times on every NamedSubaccount-account decode (the
+// String.fromCharCode and running the regex ten times on every named subaccount decode (the
 // hot path for classifying chain state), mirroring the byte table used by Rust/Python.
 const ACCOUNT_NAME_ALLOWED_BYTES: Uint8Array = (() => {
   const table = new Uint8Array(256);
@@ -64,7 +64,7 @@ type WorkspaceId = number & {
   readonly ["@trevofinance/trevokeyless.WorkspaceId"]: true;
 };
 
-/** A validated u32 NumberedSubaccount identifier, distinct from `WorkspaceId` to prevent transposition. */
+/** A validated u32 numbered subaccount ID, distinct from `WorkspaceId` to prevent transposition. */
 type NumberedSubaccountId = number & {
   readonly ["@trevofinance/trevokeyless.NumberedSubaccountId"]: true;
 };
@@ -228,14 +228,14 @@ interface AccountInfoBase<Address extends string | null = string | null> {
   readonly accountId: string;
 }
 
-/** Decoded identity of a regular (non-keyless) account. */
+/** Account information for an ID with no recognized keyless encoding. */
 interface RegularAccountInfo<
   Address extends string | null = string | null,
 > extends AccountInfoBase<Address> {
   readonly accountType: typeof AccountType.Regular;
 }
 
-/** Decoded identity of a Workspace primary account. */
+/** Account information for a Workspace primary account, including its Workspace ID. */
 interface WorkspacePrimaryAccountInfo<
   Address extends string | null = string | null,
 > extends AccountInfoBase<Address> {
@@ -243,7 +243,7 @@ interface WorkspacePrimaryAccountInfo<
   readonly workspaceId: WorkspaceId;
 }
 
-/** Decoded identity of a numbered subaccount. */
+/** Account information for a numbered subaccount, including its Workspace ID and numbered subaccount ID. */
 interface NumberedSubaccountInfo<
   Address extends string | null = string | null,
 > extends AccountInfoBase<Address> {
@@ -252,7 +252,7 @@ interface NumberedSubaccountInfo<
   readonly numberedSubaccountId: NumberedSubaccountId;
 }
 
-/** Decoded identity of a named subaccount. */
+/** Account information for a named subaccount, including its Workspace ID and account name. */
 interface NamedSubaccountInfo<
   Address extends string | null = string | null,
 > extends AccountInfoBase<Address> {
@@ -262,7 +262,7 @@ interface NamedSubaccountInfo<
 }
 
 /**
- * Immutable, per-variant decoded account identity. Each variant contains only the
+ * Immutable account information discriminated by account type. Each variant contains only the
  * identifiers valid for its account type, making contradictory states unrepresentable.
  *
  * `Address` records whether the result carries the SS58 address it was decoded from:
@@ -379,7 +379,7 @@ function workspaceId(value: number): WorkspaceId {
   return value as WorkspaceId;
 }
 
-/** Validates and brands a numeric NumberedSubaccount identifier. */
+/** Validates and brands a numeric numbered subaccount ID. */
 function numberedSubaccountId(value: number): NumberedSubaccountId {
   validateU32(value, "numberedSubaccountId");
   return value as NumberedSubaccountId;
@@ -407,7 +407,7 @@ function isWorkspaceId(value: unknown): value is WorkspaceId {
 
 /**
  * Non-throwing counterpart of `numberedSubaccountId`: narrows to `NumberedSubaccountId` when the
- * value is a valid u32 NumberedSubaccount identifier (an integer in [0, 4294967295]).
+ * value is a valid u32 numbered subaccount ID (an integer in [0, 4294967295]).
  */
 function isNumberedSubaccountId(value: unknown): value is NumberedSubaccountId {
   return typeof value === "number" && isValidU32(value);
@@ -662,7 +662,7 @@ interface WorkspacePrimaryAddressOptions {
  * Encodes a Workspace primary address.
  *
  * @param {WorkspacePrimaryAddressOptions} options - The branded Workspace ID and optional format.
- * @returns {string} - The encoded Workspace address.
+ * @returns {string} - The SS58 address of the Workspace primary account.
  * @throws {TypeError} - Thrown if `options` is not an options object.
  * @throws {RangeError} - Thrown if workspaceId is not an integer in [0, 4294967295], or
  *   ss58Format is not an integer in [0, 16383] or is reserved (46, 47).
@@ -763,7 +763,7 @@ function encodeNumberedSubaccountAccountId(
   );
 }
 
-/** The Workspace and account name, and the optional SS58 format of the resulting address. */
+/** The Workspace ID, account name, and optional SS58 format of the resulting address. */
 interface NamedSubaccountAddressOptions {
   workspaceId: WorkspaceId;
   accountName: AccountName;
@@ -773,7 +773,7 @@ interface NamedSubaccountAddressOptions {
 /**
  * Encodes a named subaccount address.
  *
- * @param {NamedSubaccountAddressOptions} options - The Workspace, account name, and optional format.
+ * @param {NamedSubaccountAddressOptions} options - The Workspace ID, account name, and optional format.
  * @returns {string} - The encoded named subaccount address.
  * @throws {TypeError} - Thrown if `options` is not an options object.
  * @throws {AccountNameError} - Thrown if the account name is invalid.
@@ -807,7 +807,7 @@ type NamedSubaccountIdentifiers = Omit<
  * The account-id counterpart of `encodeNamedSubaccountAddress`. Mirrors `encode_named_subaccount` of
  * the Rust implementation.
  *
- * @param {NamedSubaccountIdentifiers} options - The Workspace and account name.
+ * @param {NamedSubaccountIdentifiers} options - The Workspace ID and account name.
  * @returns {string} - The account id: `0x` followed by 64 lowercase hex characters.
  * @throws {TypeError} - Thrown if `options` is not an options object.
  * @throws {AccountNameError} - Thrown if the account name is invalid.
@@ -865,7 +865,7 @@ function decodeSs58AccountId(address: string, ss58Format: number): Uint8Array {
  *   stored in the `address` field of the result; null when the input was a raw
  *   account id.
  * @param {Uint8Array} accountId - The 32-byte account id.
- * @returns {BlockchainAccountInfo} - An object containing the decoded address type and data.
+ * @returns {BlockchainAccountInfo} - The account type and any embedded keyless identifiers.
  */
 function classifyAccountId<Address extends string | null>(
   address: Address,
@@ -963,7 +963,7 @@ function classifyAccountId<Address extends string | null>(
  * `decodeAccountId` for those.
  *
  * @param {string} address - The SS58 address to decode.
- * @returns {BlockchainAccountInfo} - An object containing the decoded address type and data.
+ * @returns {BlockchainAccountInfo} - The account type and any embedded keyless identifiers.
  * @throws {TypeError} - Thrown if the address is not a string.
  * @throws {RangeError} - Thrown if ss58Format is not an integer in [0, 16383].
  * @throws {NotAnAddressError} - Thrown if the input is a raw `0x` account id.
@@ -1038,9 +1038,9 @@ function decodeAddressWithFormat(
  *
  * @param {string} accountId - The account id: `0x` followed by exactly 64 hex
  *   characters.
- * @returns {BlockchainAccountInfo} - An object containing the decoded address type and
- *   data; its `address` field is `null` (raw account bytes carry no address; render
- *   one with `encodeAddress`).
+ * @returns {BlockchainAccountInfo} - The account type and any embedded keyless identifiers.
+ *   The `address` field is `null` because the input is a raw account ID. Use
+ *   `encodeAddress` to render an SS58 address.
  * @throws {ParseAccountIdError} - Thrown if the input is not `0x` followed by exactly 64
  *   hex characters.
  */
@@ -1229,11 +1229,10 @@ function decodeWorkspacePrimaryAccountId(accountId: string): WorkspaceId {
  * `decode_numbered_subaccount` of the Rust implementation.
  *
  * @param {string} accountId - The account id: `0x` followed by exactly 64 hex characters.
- * @returns {DecodedNumberedSubaccountAddress} - The Workspace and numbered subaccount identifiers.
+ * @returns {DecodedNumberedSubaccountAddress} - The Workspace ID and numbered subaccount ID.
  * @throws {ParseAccountIdError} - Thrown if the input is not `0x` followed by exactly 64
  *   hex characters.
- * @throws {AccountTypeMismatchError} - Thrown if the account id is not a NumberedSubaccount
- *   account id.
+ * @throws {AccountTypeMismatchError} - Thrown if the account id is not for a numbered subaccount.
  */
 function decodeNumberedSubaccountAccountId(
   accountId: string,
@@ -1283,9 +1282,9 @@ function decodeNamedSubaccountAccountId(
 }
 
 /**
- * Returns true if the address passes the keyless checksum verification (Primary,
- * NumberedSubaccount, or NamedSubaccount), false for any other (Regular) address — including a NamedSubaccount
- * layout whose checksum is valid but whose name bytes fail charset validation.
+ * Returns true if the address decodes to a recognized keyless account. An account
+ * classified as `Regular` returns false, including a named subaccount layout with a
+ * valid checksum and invalid account name bytes.
  *
  * Mirrors `is_keyless_account` of the Rust implementation.
  *
@@ -1304,9 +1303,9 @@ function isKeylessAddress(
 }
 
 /**
- * Returns true if the raw account id passes the keyless checksum verification (Primary,
- * NumberedSubaccount, or NamedSubaccount), false for a Regular account id — including a NamedSubaccount layout
- * whose checksum is valid but whose name bytes fail charset validation.
+ * Returns true if the raw account ID has a recognized keyless encoding. An account
+ * classified as `Regular` returns false, including a named subaccount layout with a
+ * valid checksum and invalid account name bytes.
  *
  * The account-id counterpart of `isKeylessAddress`: it classifies the raw `0x` + 64 hex
  * account id form (which carries no SS58 format) instead of an SS58 address, and is total
