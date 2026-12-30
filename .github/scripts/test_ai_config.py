@@ -173,6 +173,7 @@ class PolicyTreeTests(unittest.TestCase):
 
     def test_staged_pin_drives_isolated_checkout_and_evidence_even_with_identical_bytes(self) -> None:
         self.prepare_policy()
+        self.assertEqual(self.git(self.policy, "rev-list", "HEAD"), self.pin)
         self.git(self.root, "add", ".gitmodules")
         self.git(self.root, "commit", "-qm", "initial pin")
         selectors = {

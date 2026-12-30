@@ -113,6 +113,8 @@ def checkout_local_commit(source: Path, checkout: Path, pin: str) -> None:
             "-c",
             "protocol.file.allow=always",
             "fetch",
+            # Record the boundary even when the source is a shallow CI checkout.
+            "--depth=1",
             "--no-tags",
             "--no-recurse-submodules",
             os.fspath(source),
