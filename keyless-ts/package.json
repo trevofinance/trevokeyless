@@ -100,7 +100,7 @@
     "js-yaml": "^4.1.1",
     "picomatch@^2": "2.3.2",
     "picomatch@^4": "4.0.5",
-    "glob": "^14.0.6",
-    "minimatch": "^11.0.8"
+    "glob": "^15.0.20",
+    "minimatch": "^11.0.31"
   }
 }
